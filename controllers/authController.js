@@ -1,8 +1,17 @@
 const { db } = require("../firebase");
+const { verifyTelegramWebAppData } = require("../utils/telegramAuth");
 
 exports.login = async (req, res) => {
   try {
-    const { telegramId, firstName, username } = req.body;
+    const { telegramId, firstName, username, initData } = req.body;
+
+    // Verify Telegram Mini App Login
+    if (!verifyTelegramWebAppData(initData, process.env.BOT_TOKEN)) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid Telegram authentication"
+      });
+    }
 
     if (!telegramId) {
       return res.status(400).json({
@@ -12,20 +21,27 @@ exports.login = async (req, res) => {
     }
 
     const userRef = db.collection("users").doc(String(telegramId));
-    const doc = await userRef.get();
+    const userDoc = await userRef.get();
 
-    if (!doc.exists) {
+    if (!userDoc.exists) {
       await userRef.set({
         telegramId,
         firstName: firstName || "",
         username: username || "",
         balance: 0,
         referralCount: 0,
-        createdAt: new Date().toISOString()
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+    } else {
+      await userRef.update({
+        firstName: firstName || "",
+        username: username || "",
+        updatedAt: new Date().toISOString()
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       message: "Login successful",
       telegramId
@@ -33,7 +49,7 @@ exports.login = async (req, res) => {
 
   } catch (err) {
     console.error(err);
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Internal Server Error"
     });
