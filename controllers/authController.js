@@ -29,7 +29,9 @@ exports.login = async (req, res) => {
         firstName: firstName || "",
         username: username || "",
         balance: 0,
+        trustScore: 100,
         referralCount: 0,
+        completedTasks: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       });
