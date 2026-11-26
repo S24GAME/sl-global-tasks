@@ -1,6 +1,40 @@
+const express = require("express");
+const router = express.Router();
+
+const { db } = require("../firebase");
+const verifyToken = require("../middleware/auth");
+const { verifyTask } = require("../services/gemini");
+
+// GET /api/tasks
+router.get("/", verifyToken, async (req, res) => {
+  try {
+    const snapshot = await db
+      .collection("tasks")
+      .where("status", "==", "active")
+      .get();
+
+    const tasks = snapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+
+    res.json({
+      success: true,
+      tasks
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      success: false,
+      message: "Server Error"
+    });
+  }
+});
+
+// POST /api/tasks/complete
 router.post("/complete", verifyToken, async (req, res) => {
   try {
-    const { taskId, verification = "approved" } = req.body;
+    const { taskId, proofText = "" } = req.body;
     const telegramId = String(req.user.telegramId);
 
     const userRef = db.collection("users").doc(telegramId);
@@ -26,27 +60,16 @@ router.post("/complete", verifyToken, async (req, res) => {
     const user = userDoc.data();
     const task = taskDoc.data();
 
-    // Current Trust Score
+    // AI Verification
+    const aiResponse = await verifyTask(
+      task.title || "",
+      proofText
+    );
+
+    console.log("Gemini:", aiResponse);
+
+    // বর্তমানে demo হিসেবে approve ধরা হচ্ছে
     let trustScore = user.trustScore ?? 100;
-
-    // AI Verification Result
-    switch (verification) {
-      case "approved":
-        trustScore = Math.min(100, trustScore);
-        break;
-
-      case "minor_error":
-        trustScore = Math.max(0, trustScore - 2);
-        break;
-
-      case "invalid_task":
-        trustScore = Math.max(0, trustScore - 10);
-        break;
-
-      case "fake_proof":
-        trustScore = Math.max(0, trustScore - 20);
-        break;
-    }
 
     await userRef.update({
       balance: (user.balance || 0) + (task.reward || 0),
@@ -62,7 +85,7 @@ router.post("/complete", verifyToken, async (req, res) => {
       success: true,
       reward: task.reward,
       trustScore,
-      message: "Task completed successfully"
+      aiResponse
     });
 
   } catch (err) {
@@ -73,3 +96,5 @@ router.post("/complete", verifyToken, async (req, res) => {
     });
   }
 });
+
+module.exports = router;
