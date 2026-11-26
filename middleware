@@ -1,0 +1,21 @@
+module.exports = async (req, res, next) => {
+  try {
+    const telegramId = req.headers["x-telegram-id"];
+
+    if (!telegramId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized"
+      });
+    }
+
+    req.telegramId = telegramId;
+    next();
+
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Authentication failed"
+    });
+  }
+};
