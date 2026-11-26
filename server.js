@@ -1,7 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
-
+const authRoutes = require("./routes/auth");
 const app = express();
 
 app.use(cors());
@@ -27,9 +27,7 @@ app.get("/health", (req, res) => {
 });
 
 // Placeholder API Routes
-app.use("/api/auth", (req, res) => {
-  res.json({ message: "Auth API Coming Soon" });
-});
+app.use("/api/auth", authRoutes);
 
 app.use("/api/tasks", (req, res) => {
   res.json({ message: "Tasks API Coming Soon" });
