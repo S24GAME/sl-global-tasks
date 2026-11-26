@@ -1,6 +1,6 @@
 router.post("/complete", verifyToken, async (req, res) => {
   try {
-    const { taskId } = req.body;
+    const { taskId, verification = "approved" } = req.body;
     const telegramId = String(req.user.telegramId);
 
     const userRef = db.collection("users").doc(telegramId);
@@ -26,14 +26,42 @@ router.post("/complete", verifyToken, async (req, res) => {
     const user = userDoc.data();
     const task = taskDoc.data();
 
+    // Current Trust Score
+    let trustScore = user.trustScore ?? 100;
+
+    // AI Verification Result
+    switch (verification) {
+      case "approved":
+        trustScore = Math.min(100, trustScore);
+        break;
+
+      case "minor_error":
+        trustScore = Math.max(0, trustScore - 2);
+        break;
+
+      case "invalid_task":
+        trustScore = Math.max(0, trustScore - 10);
+        break;
+
+      case "fake_proof":
+        trustScore = Math.max(0, trustScore - 20);
+        break;
+    }
+
     await userRef.update({
       balance: (user.balance || 0) + (task.reward || 0),
-      score: (user.score || 0) + 10
+      trustScore,
+      completedTasks: [
+        ...(user.completedTasks || []),
+        taskId
+      ],
+      updatedAt: new Date().toISOString()
     });
 
     res.json({
       success: true,
       reward: task.reward,
+      trustScore,
       message: "Task completed successfully"
     });
 
