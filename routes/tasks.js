@@ -97,4 +97,69 @@ router.post("/complete", verifyToken, async (req, res) => {
   }
 });
 
-module.exports = router;
+module.exports = router;// Duplicate check
+if ((user.completedTasks || []).includes(taskId)) {
+  return res.status(400).json({
+    success: false,
+    message: "Task already completed"
+  });
+}
+
+// AI Verification
+const aiRaw = await verifyTask(
+  task.title || "",
+  proofText,
+  req.file ? req.file.path : null
+);
+
+let aiResult;
+
+try {
+  aiResult = JSON.parse(aiRaw);
+} catch {
+  aiResult = {
+    approved: false,
+    score: 0,
+    reason: "Invalid AI response"
+  };
+}
+
+if (req.file && fs.existsSync(req.file.path)) {
+  fs.unlinkSync(req.file.path);
+}
+
+let trustScore = user.trustScore ?? 100;
+
+if (!aiResult.approved) {
+  trustScore = Math.max(0, trustScore - 5);
+
+  await userRef.update({
+    trustScore,
+    updatedAt: new Date().toISOString()
+  });
+
+  return res.status(400).json({
+    success: false,
+    trustScore,
+    ai: aiResult
+  });
+}
+
+trustScore = Math.min(100, trustScore + 1);
+
+await userRef.update({
+  balance: (user.balance || 0) + (task.reward || 0),
+  trustScore,
+  completedTasks: [
+    ...(user.completedTasks || []),
+    taskId
+  ],
+  updatedAt: new Date().toISOString()
+});
+
+return res.json({
+  success: true,
+  reward: task.reward,
+  trustScore,
+  ai: aiResult
+});
