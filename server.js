@@ -5,6 +5,7 @@ if (!process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET environment variable is missing.');
 }
 
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 
@@ -23,6 +24,13 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/user', require('./routes/user'));
 app.use('/api/leaderboard', require('./routes/leaderboard'));
+
+app.get('/health', (req, res) => {
+  res.json({ success: true, message: 'SL Global Tasks Server Running' });
+});
+
+// Mini App frontend (public/index.html), served from the same origin as the API
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => {
   res.json({ success: true, message: 'SL Global Tasks Server Running' });
