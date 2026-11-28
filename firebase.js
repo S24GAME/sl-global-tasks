@@ -1,4 +1,4 @@
-// firebase.js
+// firebase.js - Root এ
 const admin = require("firebase-admin");
 
 let serviceAccount;
@@ -15,5 +15,4 @@ if (!admin.apps.length) {
 }
 
 const db = admin.firestore();
-
 module.exports = { admin, db };
