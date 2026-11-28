@@ -465,16 +465,13 @@ body::after{background:#00b8d4;bottom:-130px;right:-130px;animation:drift 18s ea
 </nav>
 
 <script>
-// ===== CONFIG: put your bot's username here (without @) =====
-// ===== AI scan (runs automatically, nothing is shown to the user) =====
-// Leave both blank for now. Later put your own server URL (and key if it needs one).
-var AI_SCAN_URL = "";   // e.g. "https://your-server.com/scan"
-var AI_SCAN_KEY = "";   // optional
-var BAD = ["porn", "nude", "casino", "gambling", "cvv", "carding", "scam", "hack account", "drugs", "weapon"];
-var ADMIN_IDS = [];   // put your Telegram ID here, e.g. [123456789]. Your ID is shown on the Profile page.
-var BOT_USERNAME = "YourBotUsername";
-var SUPPORT_USERNAME = "YourSupport";   // your support account (without @)
-var REFERRAL_BONUS = 0.50;              // $ per invited friend
+"use strict";
+
+// ===== CONFIG =====
+// Empty = same origin (the backend serves this page). Set a full https URL only if the page is hosted elsewhere.
+var API_BASE = "";
+// Your support account without @. Leave empty to hide the "Contact support" button.
+var SUPPORT_USERNAME = "";
 
 var tg = window.Telegram && window.Telegram.WebApp;
 if (tg) {
@@ -484,26 +481,174 @@ if (tg) {
   try { if (tg.requestFullscreen && !tg.isFullscreen) tg.requestFullscreen(); } catch (e) {}
   try { tg.setHeaderColor("#03030a"); tg.setBackgroundColor("#03030a"); } catch (e) {}
 }
-var user = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
 
-var TASKS = [
-  { id: 1, name: "Join our Telegram channel", reward: 0.25 },
-  { id: 2, name: "Invite one friend", reward: 0.50 },
-  { id: 3, name: "Daily check-in", reward: 0.10 }
-];
-var state = { balance: 0, done: [] };
-try {
-  var saved = JSON.parse(localStorage.getItem("sl_state"));
-  if (saved) state = saved;
-} catch (e) {}
-var _today = new Date().toDateString();
-if (state.day !== _today) { state.day = _today; state.mines = 0; state.claimed = []; state.tasksToday = 0; }
-function save() { try { localStorage.setItem("sl_state", JSON.stringify(state)); return true; } catch (e) { return false; } }
+// ===== Storage (only the login token and the vibration preference) =====
+var TOKEN_KEY = "sl_token", HAP_KEY = "sl_haptics";
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+var hapticsOn = load(HAP_KEY) !== "off";
 
-function money(n) { return "$" + n.toFixed(2); }
+// ===== State =====
+var session = { token: null, user: null, wallet: null };
+var cache = { tasks: null, history: null, referral: null, board: null };
+var stamp = {};
+var refLink = "";
+var currentPage = "home";
 var shown = null, tweenTok = 0;
+
+// ===== Helpers =====
+function num(x) { return Number(x) || 0; }
+function money(n) { return "$" + num(n).toFixed(2); }
+function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function setT(id, v) { var e = document.getElementById(id); if (e) e.textContent = v; }
+function nameOf(u) { return u.username ? "@" + u.username : (u.firstName || "Player"); }
+function fmtDate(iso) {
+  var d = new Date(iso);
+  return isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+function fresh(key, ms) { return !!stamp[key] && Date.now() - stamp[key] < ms; }
+function hide(sel) { document.querySelectorAll(sel).forEach(function (e) { e.style.display = "none"; }); }
+function toast(msg) {
+  var t = document.getElementById("toast");
+  msg = String(msg || "");
+  t.textContent = msg.length > 42 ? msg.slice(0, 40) + "\u2026" : msg;
+  t.classList.add("show");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(function () { t.classList.remove("show"); }, 2200);
+}
+function haptic() { if (!hapticsOn) return; try { tg.HapticFeedback.impactOccurred("light"); } catch (e) {} }
+function closeApp() { if (tg) tg.close(); else toast("Open inside Telegram"); }
+function openTg(url) { if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank"); }
+
+// ===== HTTP layer: auth header, timeout, one automatic re-login on 401 =====
+function parseToken(token) {
+  try {
+    var p = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return { telegramId: String(p.telegramId || ""), exp: Number(p.exp) || 0 };
+  } catch (e) { return null; }
+}
+function friendly(status, message) {
+  if (status === 0) return message;
+  if (status === 502 || status === 503 && !message) return "Server is waking up. Try again in a moment.";
+  if (status === 504) return "Server is slow to respond. Try again.";
+  return message || "Request failed (" + status + ")";
+}
+function request(path, opts, timeoutMs) {
+  opts = opts || {};
+  var ctrl = new AbortController();
+  var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 45000);
+  var headers = Object.assign({}, opts.headers);
+  if (session.token && !opts.noAuth) headers.Authorization = "Bearer " + session.token;
+  return fetch(API_BASE + path, { method: opts.method || "GET", headers: headers, body: opts.body, signal: ctrl.signal })
+    .then(function (res) {
+      return res.text().then(function (text) {
+        var json = null;
+        try { json = text ? JSON.parse(text) : null; } catch (e) {}
+        if (!res.ok || !json || json.success === false) {
+          var err = new Error(friendly(res.status, json && json.message));
+          err.status = res.status;
+          err.data = json;
+          throw err;
+        }
+        return json;
+      });
+    }, function (e) {
+      var err = new Error(e && e.name === "AbortError" ? "Request timed out. Check your connection." : "Network error. Check your connection.");
+      err.status = 0;
+      throw err;
+    })
+    .finally(function () { clearTimeout(timer); });
+}
+var loginPromise = null;
+function login() {
+  if (loginPromise) return loginPromise;
+  var initData = tg && tg.initData;
+  if (!initData) return Promise.reject(new Error("Open this app inside Telegram to sign in."));
+  loginPromise = request("/api/auth/login", { method: "POST", noAuth: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initData: initData }) })
+    .then(function (r) {
+      session.token = r.token;
+      session.user = r.user;
+      store(TOKEN_KEY, r.token);
+      return r;
+    }, function (e) {
+      if (e.status === 401) e.message = "Your session expired. Close and reopen the app.";
+      throw e;
+    })
+    .finally(function () { loginPromise = null; });
+  return loginPromise;
+}
+function api(path, opts, timeoutMs) {
+  return request(path, opts, timeoutMs).catch(function (err) {
+    if (err.status !== 401 || (opts && opts.noAuth)) throw err;
+    return login().then(function () { return request(path, opts, timeoutMs); });
+  });
+}
+
+// ===== Boot / sign-in screen =====
+var bootEl = null;
+function showBoot(kind, msg) {
+  if (!bootEl) {
+    bootEl = document.createElement("div");
+    bootEl.style.cssText = "position:fixed;inset:0;z-index:19;background:#03030a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center";
+    document.body.appendChild(bootEl);
+  }
+  bootEl.style.display = "flex";
+  bootEl.innerHTML = "";
+  var brand = document.createElement("div");
+  brand.className = "brand";
+  brand.textContent = "SL Global";
+  bootEl.appendChild(brand);
+  var text = document.createElement("div");
+  text.className = "muted";
+  text.style.maxWidth = "300px";
+  text.textContent = kind === "loading" ? "Signing in\u2026" : kind === "signedout" ? "You are signed out" : msg;
+  bootEl.appendChild(text);
+  if (kind === "loading") {
+    try { brand.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 900, iterations: Infinity, direction: "alternate" }); } catch (e) {}
+    return;
+  }
+  var btn = document.createElement("button");
+  btn.className = "btn c";
+  btn.style.cssText = "width:min(280px,100%);flex:none";
+  btn.textContent = kind === "signedout" ? "Log in" : "Try again";
+  btn.onclick = boot;
+  bootEl.appendChild(btn);
+}
+function hideBoot() { if (bootEl) bootEl.style.display = "none"; }
+
+function boot() {
+  showBoot("loading");
+  var token = load(TOKEN_KEY), p = token ? parseToken(token) : null;
+  var me = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  var usable = p && p.exp * 1000 > Date.now() + 60000 && (!me || String(me.id) === p.telegramId);
+  var start;
+  if (usable) { session.token = token; start = Promise.resolve(); }
+  else { store(TOKEN_KEY, null); session.token = null; start = login(); }
+  start
+    .then(loadProfile)
+    .then(function () {
+      hideBoot();
+      go("home");
+      loadTasks(true);
+      loadWallet(true);
+    })
+    .catch(function (e) { showBoot("error", e.message); });
+}
+
+function logout() {
+  if (!confirm("Log out of this account?")) return;
+  store(TOKEN_KEY, null);
+  session = { token: null, user: null, wallet: null };
+  cache = { tasks: null, history: null, referral: null, board: null };
+  stamp = {};
+  shown = null;
+  closeProof(true);
+  showBoot("signedout");
+}
+
+// ===== Rendering =====
 function tweenBal() {
-  var to = state.balance, from = shown === null ? to : shown, t0 = performance.now(), tok = ++tweenTok;
+  var to = session.user ? num(session.user.balance) : 0, from = shown === null ? to : shown, t0 = performance.now(), tok = ++tweenTok;
   function step(t) {
     if (tok !== tweenTok) return;
     var k = Math.min(1, (t - t0) / 500), v = from + (to - from) * (1 - Math.pow(1 - k, 3));
@@ -513,565 +658,356 @@ function tweenBal() {
   }
   requestAnimationFrame(step);
 }
-function render() {
-  renderExtra();
-  tweenBal();
+function listMsg(id, text, retry) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = "";
+  var box = document.createElement("div");
+  box.className = "gb pad muted";
+  box.style.textAlign = "center";
+  box.textContent = text;
+  if (retry) {
+    var b = document.createElement("button");
+    b.className = "btn c";
+    b.style.cssText = "width:100%;margin-top:14px";
+    b.textContent = "Try again";
+    b.onclick = retry;
+    box.appendChild(b);
+  }
+  el.appendChild(box);
+}
+function renderHome() {
+  var u = session.user;
+  if (u) {
+    setT("hello", "Welcome back, " + nameOf(u));
+    setT("m-week", "Trust score " + num(u.trustScore));
+  }
+  setT("m-total", "Total " + (session.wallet ? money(session.wallet.totalEarned) : "\u2014"));
+  if (!cache.tasks) { setT("hb-title", "Loading tasks\u2026"); setT("hb-text", ""); return; }
+  var rem = cache.tasks.filter(function (t) { return !t.completed; });
+  if (!rem.length) { setT("hb-title", "No tasks available right now"); setT("hb-text", "Check back later or complete actions to earn rewards"); return; }
+  var rs = rem.map(function (t) { return num(t.reward); }), mn = Math.min.apply(null, rs), mx = Math.max.apply(null, rs), sum = rs.reduce(function (a, b) { return a + b; }, 0);
+  setT("hb-title", rem.length + " task" + (rem.length > 1 ? "s" : "") + " available");
+  setT("hb-text", "Earn " + (mn === mx ? money(mn) : money(mn) + " - " + money(mx)) + " per task. Total " + money(sum) + " to earn. Tap to start.");
+}
+function renderTasks() {
+  if (!cache.tasks) return;
+  var tasks = cache.tasks, done = 0, total = 0;
+  tasks.forEach(function (t) { total += num(t.reward); if (t.completed) done++; });
+  document.getElementById("task-stats").innerHTML =
+    "<div class='gb stat'><b>" + tasks.length + "</b><span>Total tasks</span></div><div class='gb stat'><b>" + done + "/" + tasks.length + "</b><span>Completed</span></div><div class='gb stat'><b>" + money(total) + "</b><span>Total reward</span></div>";
   var list = document.getElementById("task-list");
+  if (!tasks.length) { listMsg("task-list", "No tasks available right now"); return; }
   list.innerHTML = "";
-  TASKS.forEach(function (t) {
-    var done = state.done.indexOf(t.id) !== -1;
+  tasks.forEach(function (t) {
     var d = document.createElement("div");
-    d.className = "gb task" + (done ? " done" : "");
-    d.innerHTML = "<div><b>" + esc(t.name) + "</b><span class='muted'>" + (done ? "Completed" : "Tap to complete") + "</span></div><div style='text-align:right'><div class='reward'>+" + money(t.reward) + "</div><div class='muted' style='font-size:11px'>per task</div></div>";
-    if (!done) d.onclick = function () { completeTask(t); };
+    d.className = "gb task" + (t.completed ? " done" : "");
+    d.innerHTML = "<div><b>" + esc(t.title || t.name || "Task") + "</b><span class='muted'>" + (t.completed ? "Completed" : "Tap to complete") + "</span></div><div style='text-align:right'><div class='reward'>+" + money(t.reward) + "</div><div class='muted' style='font-size:11px'>per task</div></div>";
+    if (!t.completed) d.onclick = function () { openProof(t); };
     list.appendChild(d);
   });
 }
-
-function toast(msg) {
-  var t = document.getElementById("toast");
-  t.textContent = msg;
-  t.classList.add("show");
-  clearTimeout(toast.t);
-  toast.t = setTimeout(function () { t.classList.remove("show"); }, 1800);
+function renderHistory() {
+  if (!cache.history) return;
+  var el = document.getElementById("hist-list");
+  if (!cache.history.length) { el.innerHTML = "<div class='muted' style='padding:10px 0'>No activity yet</div>"; return; }
+  el.innerHTML = cache.history.map(function (h) {
+    var ok = h.status === "approved";
+    var title = h.taskTitle || (h.type === "referral" ? "Referral bonus" : "Task");
+    return "<div class='hist'><span>" + esc(title) + "<div class='muted' style='font-size:11px'>" + esc(fmtDate(h.createdAt)) + "</div></span><span class='" + (ok ? "ok" : "bad") + "'>" + (ok ? "+" + money(h.reward) + " approved" : "rejected") + "</span></div>";
+  }).join("");
 }
-function haptic() { if (state.haptics === false) return; try { tg.HapticFeedback.impactOccurred("light"); } catch (e) {} }
-function closeApp() { if (tg) tg.close(); else toast("Open inside Telegram"); }
-
-function r2(n) { return Math.round(n * 100) / 100; }
-function add(n) { state.balance = r2(state.balance + n); state.earned = r2((state.earned || 0) + n); state.weekEarned = r2((state.weekEarned || 0) + n); }
-function mine(e) {
-  if (e && e.clientX != null) {
-    var f = document.createElement("div"); f.className = "float"; f.textContent = "+$0.05";
-    f.style.left = (e.clientX - 24) + "px"; f.style.top = (e.clientY - 30) + "px";
-    document.body.appendChild(f); setTimeout(function () { f.remove(); }, 900);
-  }
-  add(0.05);
-  state.mines = (state.mines || 0) + 1;
-  save(); render(); haptic();
-  toast("+$0.05 mined");
+function renderReferral() {
+  var r = cache.referral;
+  if (!r) return;
+  refLink = r.link || "";
+  setT("ref-code", r.referralCode || "\u2014");
+  setT("ref-link", refLink || "Referral link is not set up yet");
+  setT("st-invited", num(r.referralCount));
+  setT("st-earned", money(r.referralEarnings));
+  setT("st-bonus", money(r.bonus));
 }
-function completeTask(t) {
-  if (state.done.indexOf(t.id) !== -1) return;
-  state.done.push(t.id);
-  state.tasksToday = (state.tasksToday || 0) + 1;
-  add(t.reward);
-  save(); render(); haptic();
-  toast("Task complete: +" + money(t.reward));
+function renderBoard() {
+  var b = cache.board;
+  if (!b) return;
+  var L = b.leaders || [];
+  var cols = ["#ffd34d", "#cfd8e8", "#ff9a5c"], med = ["\uD83E\uDD47", "\uD83E\uDD48", "\uD83E\uDD49"], ph = "";
+  [1, 0, 2].forEach(function (i) {
+    var u = L[i];
+    if (!u) return;
+    var nm = nameOf(u);
+    ph += "<div class='gb pod p" + (i + 1) + "' style='box-shadow:0 0 18px " + cols[i] + "77'><div class='medal'>" + med[i] + "</div><div class='av' style='border-color:" + cols[i] + ";color:" + cols[i] + "'>" + esc(nm.replace("@", "").charAt(0).toUpperCase() || "?") + "</div><div class='nm'>" + esc(nm) + (u.isMe ? " (you)" : "") + "</div><div class='am'>" + money(u.balance) + "</div></div>";
+  });
+  document.getElementById("podium").innerHTML = ph;
+  var rows = L.slice(3).map(function (u) {
+    return "<div class='gb lrow" + (u.isMe ? " me" : "") + "'><div class='rk'>" + u.rank + "</div><div class='nm'>" + esc(nameOf(u)) + (u.isMe ? " (you)" : "") + "</div><div class='reward'>" + money(u.balance) + "</div></div>";
+  }).join("");
+  var list = document.getElementById("lb-list");
+  if (!L.length) listMsg("lb-list", "No players yet"); else list.innerHTML = rows;
+  setT("lb-me", b.me ? "Your rank: #" + b.me.rank + "  |  Balance " + money(b.me.balance) : "");
 }
-// ===== bKash / Nagad =====
-// Put your own receiving numbers here (used on the Deposit screen)
-var DEPOSIT_NUMBER = { bkash: "01XXXXXXXXX", nagad: "01XXXXXXXXX" };
-var MIN_WITHDRAW = 1;
-var sheet = { mode: "withdraw", method: "bkash" };
-
-function withdraw() { openSheet("withdraw"); }
-function openSheet(mode) {
-  if (mode === "withdraw" && state.balance <= 0) { toast("Your balance is $0.00"); return; }
-  sheet.mode = mode;
-  document.getElementById("sheet-title").textContent = mode === "withdraw" ? "Withdraw" : "Deposit";
-  document.getElementById("sheet-btn").textContent = mode === "withdraw" ? "Request withdrawal" : "Submit deposit";
-  pick(sheet.method);
-  document.getElementById("sheet-bg").classList.add("show");
+function renderProfile() {
+  var u = session.user;
+  if (!u) return;
+  setT("uname", nameOf(u));
+  setT("uid", u.telegramId);
+  setT("p-earned", session.wallet ? money(session.wallet.totalEarned) : "\u2014");
+  setT("p-mines", num(u.trustScore));
+  setT("p-tasks", (u.completedTasks || []).length);
+  var sw = document.getElementById("sw-hap");
+  if (sw) sw.className = "sw" + (hapticsOn ? " on" : "");
 }
-function closeSheet() { document.getElementById("sheet-bg").classList.remove("show"); }
-function pick(m) {
-  sheet.method = m;
-  document.getElementById("m-bkash").className = "m bk" + (m === "bkash" ? " sel" : "");
-  document.getElementById("m-nagad").className = "m ng" + (m === "nagad" ? " sel" : "");
-  var name = m === "bkash" ? "bKash" : "Nagad";
-  var h = "";
-  if (sheet.mode === "deposit") {
-    h += "<div class='sendto'>Send money to this " + name + " number<b>" + DEPOSIT_NUMBER[m] + "</b></div>";
-    h += "<label class='fld'><small>Your " + name + " number</small><input id='f-num' type='tel' inputmode='numeric' maxlength='11' placeholder='01XXXXXXXXX'></label>";
-    h += "<label class='fld'><small>Amount ($)</small><input id='f-amt' type='number' inputmode='decimal' min='0' placeholder='0.00'></label>";
-    h += "<label class='fld'><small>Transaction ID</small><input id='f-trx' type='text' maxlength='20' placeholder='e.g. 8N7A6D5E4C'></label>";
-  } else {
-    h += "<label class='fld'><small>" + name + " number to receive money</small><input id='f-num' type='tel' inputmode='numeric' maxlength='11' placeholder='01XXXXXXXXX'></label>";
-    h += "<label class='fld'><small>Amount ($) - available " + money(state.balance) + "</small><input id='f-amt' type='number' inputmode='decimal' min='0' placeholder='0.00'></label>";
-  }
-  document.getElementById("sheet-fields").innerHTML = h;
-  var sv = (state.numbers || {})[m];
-  if (sv) document.getElementById("f-num").value = sv;
-  if (sheet.mode === "withdraw") document.getElementById("f-amt").parentNode.insertAdjacentHTML("afterend", "<div class='chips'><span onclick=\"setAmt('min')\">Min</span><span onclick=\"setAmt('half')\">Half</span><span onclick=\"setAmt('max')\">Max</span></div>");
-}
-function setAmt(k) {
-  var v = k === "min" ? MIN_WITHDRAW : k === "half" ? state.balance / 2 : state.balance;
-  document.getElementById("f-amt").value = Math.max(0, Math.floor(v * 100) / 100).toFixed(2);
-}
-function submitSheet() {
-  var num = document.getElementById("f-num").value.trim();
-  var amt = Math.round(parseFloat(document.getElementById("f-amt").value) * 100) / 100;
-  if (!/^01[3-9][0-9]{8}$/.test(num)) { toast("Enter a valid 11-digit number"); return; }
-  if (!(amt > 0)) { toast("Enter an amount"); return; }
-  state.numbers = state.numbers || {}; state.numbers[sheet.method] = num;
-  var req = { type: sheet.mode, method: sheet.method, number: num, amount: amt, time: Date.now(), status: "pending" };
-  if (sheet.mode === "withdraw") {
-    if (amt < MIN_WITHDRAW) { toast("Minimum withdrawal is " + money(MIN_WITHDRAW)); return; }
-    if (amt > state.balance) { toast("Not enough balance"); return; }
-    state.balance = Math.round((state.balance - amt) * 100) / 100;
-  } else {
-    var trx = document.getElementById("f-trx").value.trim();
-    if (trx.length < 6) { toast("Enter the transaction ID"); return; }
-    req.trx = trx;
-  }
-  state.requests = state.requests || [];
-  state.requests.push(req);
-  save(); render(); closeSheet(); haptic();
-  toast(sheet.mode === "withdraw" ? "Withdrawal request sent" : "Deposit submitted for review");
+function renderAll() {
+  tweenBal();
+  renderHome();
+  renderTasks();
+  renderHistory();
+  renderReferral();
+  renderBoard();
+  renderProfile();
 }
 
-var refLink = "https://t.me/" + BOT_USERNAME + "?start=" + (user ? user.id : "ref");
-document.getElementById("ref-link").textContent = refLink;
-var refCode = "SL" + (user ? user.id : "DEMO");
-document.getElementById("ref-code").textContent = refCode;
-function shareLink() {
-  var u = "https://t.me/share/url?url=" + encodeURIComponent(refLink) + "&text=" + encodeURIComponent("Join SL Global and earn rewards! Use my link:");
-  if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, "_blank");
+// ===== Data loaders =====
+function loadProfile() {
+  return api("/api/user/profile").then(function (r) {
+    session.user = r.user;
+    stamp.profile = Date.now();
+    renderAll();
+  });
 }
-function support() {
-  var u = "https://t.me/" + SUPPORT_USERNAME;
-  if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, "_blank");
+function loadTasks(force) {
+  if (!force && cache.tasks && fresh("tasks", 10000)) return Promise.resolve();
+  if (!cache.tasks) listMsg("task-list", "Loading tasks\u2026");
+  return api("/api/tasks").then(function (r) {
+    cache.tasks = r.tasks || [];
+    stamp.tasks = Date.now();
+    renderAll();
+  }).catch(function (e) {
+    if (cache.tasks) toast(e.message);
+    else listMsg("task-list", e.message, function () { loadTasks(true); });
+  });
 }
-function toggleHap() { state.haptics = (state.haptics === false); save(); render(); }
-function resetData() {
-  if (!confirm("Reset all balance and progress?")) return;
-  state = { balance: 0, done: [], earned: 0, mines: 0, claimed: [], tasksToday: 0, day: _today, requests: [], numbers: {} };
-  save(); render(); toast("Data reset");
+function loadWallet(force) {
+  if (!force && session.wallet && fresh("wallet", 8000)) return Promise.resolve();
+  return api("/api/user/wallet").then(function (r) {
+    session.wallet = r;
+    if (session.user) session.user.balance = r.balance;
+    stamp.wallet = Date.now();
+    renderAll();
+  }).catch(function (e) { if (!session.wallet) toast(e.message); });
+}
+function loadHistory(force) {
+  if (!force && cache.history && fresh("history", 8000)) return Promise.resolve();
+  if (!cache.history) document.getElementById("hist-list").innerHTML = "<div class='muted' style='padding:10px 0'>Loading\u2026</div>";
+  return api("/api/user/history").then(function (r) {
+    cache.history = r.history || [];
+    stamp.history = Date.now();
+    renderHistory();
+  }).catch(function (e) {
+    if (cache.history) { toast(e.message); return; }
+    var el = document.getElementById("hist-list");
+    el.innerHTML = "";
+    var m = document.createElement("div");
+    m.className = "muted";
+    m.style.padding = "10px 0";
+    m.textContent = e.message + " ";
+    var a = document.createElement("span");
+    a.style.cssText = "color:var(--cyan);cursor:pointer";
+    a.textContent = "Try again";
+    a.onclick = function () { loadHistory(true); };
+    m.appendChild(a);
+    el.appendChild(m);
+  });
+}
+function loadReferral(force) {
+  if (!force && cache.referral && fresh("referral", 15000)) return Promise.resolve();
+  if (!cache.referral) { setT("ref-code", "\u2026"); setT("ref-link", "Loading\u2026"); }
+  return api("/api/user/referral").then(function (r) {
+    cache.referral = r;
+    stamp.referral = Date.now();
+    renderReferral();
+  }).catch(function (e) {
+    if (cache.referral) { toast(e.message); return; }
+    setT("ref-code", "\u2014");
+    setT("ref-link", e.message);
+  });
+}
+function loadBoard(force) {
+  if (!force && cache.board && fresh("board", 15000)) return Promise.resolve();
+  if (!cache.board) listMsg("lb-list", "Loading\u2026");
+  return api("/api/leaderboard").then(function (r) {
+    cache.board = r;
+    stamp.board = Date.now();
+    renderBoard();
+  }).catch(function (e) {
+    if (cache.board) toast(e.message);
+    else listMsg("lb-list", e.message, function () { loadBoard(true); });
+  });
 }
 
-// ===== Leaderboard, challenges, history =====
-var NAVMAP = { leaderboard: "home", challenge: "home", admin: "profile", jobs: "home" };
+// ===== Proof submission =====
+var proof = { task: null, file: null, busy: false, previewUrl: "" };
+var proofBg = null;
 
-// ===== Jobs =====
-var JCATS = ["Design", "Writing", "Video", "Social", "Other"];
-var REJ_REASONS = ["Description is unclear", "Inappropriate or banned content", "Image is low quality", "Duplicate job", "Budget is too low"];
-var MAX_PENDING = 3, jobTabSel = "browse", jobCat = "All", jobForm = { id: null, img: "" }, rejId = null;
-var DEMO_JOBS = [
-  { id: "d1", title: "Subscribe to a YouTube channel", desc: "Open the link we give you, subscribe, then upload a screenshot as proof.", tasks: 50, per: 0.10, budget: 5, cat: "Video", owner: "SL Team", uname: SUPPORT_USERNAME, status: "approved", time: Date.now() - 864e5, img: "" },
-  { id: "d2", title: "Follow our Instagram page", desc: "Follow the page and upload a screenshot that shows you are following.", tasks: 30, per: 0.15, budget: 4.5, cat: "Social", owner: "SL Team", uname: SUPPORT_USERNAME, status: "approved", time: Date.now() - 2 * 864e5, img: "" }
-];
-var BRIEF = "<svg width='40' height='40' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='7' width='18' height='13' rx='2'/><path d='M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18'/></svg>";
-function myId() { return user ? user.id : 0; }
-function allJobs() { return DEMO_JOBS.concat(state.jobs || []); }
-function jobTab(t) { jobTabSel = t; renderJobs(); }
-function setCat(c) { jobCat = c; renderJobs(); }
-function contactJob(u) {
-  var url = "https://t.me/" + u;
-  if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank");
+function buildProofSheet() {
+  if (proofBg) return;
+  proofBg = document.createElement("div");
+  proofBg.className = "sheet-bg";
+  proofBg.innerHTML =
+    "<div class='gb sheet'>" +
+    "<h3><b id='pf-title'></b><span id='pf-close'>&times;</span></h3>" +
+    "<div class='muted' id='pf-desc' style='margin:10px 0 14px'></div>" +
+    "<label class='fld'><small>Proof (what you did, or a link)</small><textarea id='pf-text' rows='4' maxlength='1000' placeholder='Describe how you completed this task'></textarea></label>" +
+    "<label class='upl' style='position:relative;display:block'><span id='pf-prev' style='display:block'>Tap to add a screenshot (optional)</span>" +
+    "<input type='file' id='pf-file' accept='image/*' style='position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer'></label>" +
+    "<div id='pf-result' style='display:none;margin-bottom:12px'></div>" +
+    "<button class='btn c' id='pf-btn' style='width:100%'>Submit proof</button></div>";
+  document.body.appendChild(proofBg);
+  proofBg.onclick = function (e) { if (e.target === proofBg) closeProof(); };
+  document.getElementById("pf-close").onclick = function () { closeProof(); };
+  document.getElementById("pf-file").onchange = pickProofFile;
+  document.getElementById("pf-btn").onclick = submitProof;
 }
-function doneOf(j) { return j.done || (state.jd || {})[j.id] || 0; }
-function jobHTML(j, mode) {
-  var jn = j.tasks || 1, jp = j.per != null ? j.per : (j.budget || 0), jtot = j.budget || r2(jn * jp), dn = doneOf(j), left = Math.max(0, jn - dn);
-  var img = j.img ? "<img class='jimg' src='" + j.img + "'>" : "<div class='jimg ph'>" + BRIEF + "</div>";
-  var chip = mode === "task" ? "<div class='rchip'>+" + money(jp) + "</div>" : "";
-  var h = "<div class='gb job' onclick=\"this.classList.toggle('open')\"><div class='jw'>" + img + chip + "</div><div class='jb'>";
-  if (mode === "mine" || mode === "admin") h += "<span class='jst " + j.status + "'>" + j.status + "</span>";
-  h += "<span class='cat'>" + esc(j.cat) + "</span><div class='jt'>" + esc(j.title) + "</div><div class='jd'>" + esc(j.desc) + "</div>";
-  if (j.status === "rejected" && j.reason) h += "<div class='rejbox'><b>Rejected:</b> " + esc(j.reason) + "</div>";
-  h += "<div class='jstats'><div><b>" + (mode === "task" ? left : jn) + "</b><span>" + (mode === "task" ? "Left" : "Tasks") + "</span></div><div><b>" + money(jp) + "</b><span>Per task</span></div><div><b class='reward'>" + money(jtot) + "</b><span>Total budget</span></div></div>";
-  if (mode !== "admin" && j.status === "approved") h += "<div class='bar'><i style='width:" + Math.min(100, dn / jn * 100) + "%'></i></div><div class='muted' style='font-size:12px;margin-top:6px'>" + dn + "/" + jn + " tasks done</div>";
-  h += "<div class='jf'><div class='muted' style='font-size:12px'>by " + esc(j.owner) + "</div><div style='display:flex;gap:8px'>";
-  if (mode === "mine") {
-    if (j.status === "rejected") h += "<button class='sm' onclick=\"event.stopPropagation();openJobForm('" + j.id + "')\">Edit</button>";
-    h += "<button class='sm r' onclick=\"event.stopPropagation();delJob('" + j.id + "')\">Delete</button>";
-  }
-  if (mode === "admin") {
-    if (j.status === "pending") h += "<button class='sm' onclick=\"event.stopPropagation();adJobApprove('" + j.id + "')\">Approve</button><button class='sm r' onclick=\"event.stopPropagation();adJobReject('" + j.id + "')\">Reject</button>";
-    if (j.status === "approved") h += "<button class='sm r' onclick=\"event.stopPropagation();adJobReject('" + j.id + "')\">Remove</button>";
-  }
-  if (mode === "task") {
-    var sent = (state.subs || []).some(function (x) { return x.jobId === j.id; });
-    if (j.ownerId !== undefined && j.ownerId === myId()) h += "<span class='muted'>Your job</span>";
-    else if (sent) h += "<span class='ok'>Done</span>";
-    else if (left <= 0) h += "<span class='muted'>Full</span>";
-    else h += "<label class='sm up' onclick='event.stopPropagation()'>Upload proof<input type='file' accept='image/*' onchange=\"taskProof('" + j.id + "',this)\"></label>";
-  }
-  return h + "</div></div></div></div>";
+function proofResult(kind, title, lines) {
+  var el = document.getElementById("pf-result");
+  if (!kind) { el.style.display = "none"; el.innerHTML = ""; return; }
+  el.style.display = "block";
+  el.innerHTML = "<div class='gb' style='padding:12px 14px;border-radius:16px'><b class='" + kind + "'>" + esc(title) + "</b>" +
+    lines.map(function (l) { return "<div class='muted' style='margin-top:4px;font-size:13px'>" + esc(l) + "</div>"; }).join("") + "</div>";
 }
-function renderJobs() {
-  var el = document.getElementById("job-list"); if (!el) return;
-  var mine = (state.jobs || []).filter(function (j) { return j.ownerId === myId(); }).sort(function (a, b) { return b.time - a.time; });
-  var h = ""; mine.forEach(function (j) { h += jobHTML(j, "mine"); });
-  h = h || "<div class='gb pad muted' style='text-align:center'>No posts yet. Tap the button above to create your first job.</div>";
-  if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
-  var tl = document.getElementById("jobtask-list"); if (!tl) return;
-  var jobs = allJobs().filter(function (j) { return j.status === "approved"; }).sort(function (a, b) { return b.time - a.time; });
-  var th = ""; jobs.forEach(function (j) { th += jobHTML(j, "task"); });
-  th = th || "<div class='gb pad muted' style='text-align:center'>No job tasks yet</div>";
-  if (tl.dataset.h !== th) { tl.innerHTML = th; tl.dataset.h = th; }
-  setT("jt-title", "JOB TASKS (" + jobs.length + ")");
+function setProofBtn(text, disabled) {
+  var b = document.getElementById("pf-btn");
+  b.textContent = text;
+  b.disabled = !!disabled;
+  b.style.opacity = disabled ? ".6" : "1";
 }
-// ----- image helpers + automatic scan (invisible to the user) -----
-function imgFromFile(f, max, q) {
-  return new Promise(function (res, rej) {
-    function draw(im, done) {
+function resetProofPreview() {
+  if (proof.previewUrl) { URL.revokeObjectURL(proof.previewUrl); proof.previewUrl = ""; }
+  proof.file = null;
+  document.getElementById("pf-prev").textContent = "Tap to add a screenshot (optional)";
+  document.getElementById("pf-file").value = "";
+}
+function pickProofFile() {
+  var inp = document.getElementById("pf-file"), f = inp.files && inp.files[0];
+  if (!f) return;
+  if (proof.previewUrl) URL.revokeObjectURL(proof.previewUrl);
+  proof.file = f;
+  proof.previewUrl = URL.createObjectURL(f);
+  var prev = document.getElementById("pf-prev");
+  prev.innerHTML = "";
+  var img = document.createElement("img");
+  img.src = proof.previewUrl;
+  img.style.cssText = "width:100%;border-radius:12px;display:block";
+  prev.appendChild(img);
+}
+function openProof(task) {
+  if (task.completed || proof.busy) return;
+  buildProofSheet();
+  proof.task = task;
+  resetProofPreview();
+  document.getElementById("pf-title").textContent = task.title || task.name || "Task";
+  document.getElementById("pf-desc").textContent = (task.description ? task.description + " \u2022 " : "") + "Reward " + money(task.reward);
+  document.getElementById("pf-text").value = "";
+  proofResult(null);
+  setProofBtn("Submit proof", false);
+  proofBg.classList.add("show");
+}
+function closeProof(force) {
+  if (!proofBg) return;
+  if (proof.busy && !force) { toast("Verifying, please wait"); return; }
+  proofBg.classList.remove("show");
+  proof.task = null;
+}
+function prepareImage(file) {
+  return new Promise(function (resolve, reject) {
+    if (!file) { resolve(null); return; }
+    var url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
       try {
-        var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, max / Math.max(w, h)), c = document.createElement("canvas"), x;
-        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
-        x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-        res(c.toDataURL("image/jpeg", q));
-      } catch (e) { rej(e); }
-      if (done) done();
-    }
-    var url = URL.createObjectURL(f), im = new Image();
-    im.onload = function () { draw(im, function () { URL.revokeObjectURL(url); }); };
-    im.onerror = function () {
-      URL.revokeObjectURL(url);
-      var rd = new FileReader();
-      rd.onload = function () { var i2 = new Image(); i2.onload = function () { draw(i2); }; i2.onerror = function () { rej(new Error("Could not read this image. Try a JPG or PNG.")); }; i2.src = rd.result; };
-      rd.onerror = function () { rej(new Error("Could not read this image.")); };
-      rd.readAsDataURL(f);
+        var w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(w * k));
+        c.height = Math.max(1, Math.round(h * k));
+        var x = c.getContext("2d");
+        x.fillStyle = "#fff";
+        x.fillRect(0, 0, c.width, c.height);
+        x.drawImage(im, 0, 0, c.width, c.height);
+        c.toBlob(function (blob) {
+          URL.revokeObjectURL(url);
+          if (blob) resolve(blob); else reject(new Error("Could not process this image."));
+        }, "image/jpeg", 0.82);
+      } catch (e) { URL.revokeObjectURL(url); reject(new Error("Could not process this image.")); }
     };
+    im.onerror = function () { URL.revokeObjectURL(url); reject(new Error("Could not read this image. Try a JPG or PNG.")); };
     im.src = url;
   });
 }
-function hamming(a, b) { var d = 0, n = Math.min(a.length, b.length); for (var i = 0; i < n; i++) if (a.charAt(i) !== b.charAt(i)) d++; return d; }
-function localScan(src) {
-  return new Promise(function (res, rej) {
-    var im = new Image();
-    im.onload = function () {
-      var w = im.naturalWidth, h = im.naturalHeight, c = document.createElement("canvas"), x, d, g = [], sum = 0, i, v, mean, sd = 0;
-      c.width = c.height = 16; x = c.getContext("2d"); x.drawImage(im, 0, 0, 16, 16);
-      d = x.getImageData(0, 0, 16, 16).data;
-      for (i = 0; i < d.length; i += 4) { v = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; g.push(v); sum += v; }
-      mean = sum / g.length; g.forEach(function (t) { sd += (t - mean) * (t - mean); }); sd = Math.sqrt(sd / g.length);
-      var r = { ok: true, reason: "", hash: g.map(function (t) { return t > mean ? "1" : "0"; }).join("") };
-      if (Math.min(w, h) < 120) { r.ok = false; r.reason = "Image is too small"; }
-      else if (mean < 18) { r.ok = false; r.reason = "Image is too dark"; }
-      else if (sd < 6) { r.ok = false; r.reason = "Image looks blank"; }
-      res(r);
-    };
-    im.onerror = function () { rej(new Error("bad image")); };
-    im.src = src;
-  });
+function markDone(taskId) {
+  (cache.tasks || []).forEach(function (t) { if (t.id === taskId) t.completed = true; });
+  if (session.user) {
+    session.user.completedTasks = session.user.completedTasks || [];
+    if (session.user.completedTasks.indexOf(taskId) === -1) session.user.completedTasks.push(taskId);
+  }
 }
-function aiCheck(kind, src, meta) {
-  meta = meta || {};
-  var text = ((meta.title || "") + " " + (meta.desc || "")).toLowerCase();
-  for (var i = 0; i < BAD.length; i++) if (text.indexOf(BAD[i]) !== -1) return Promise.resolve({ ok: false, reason: "This content is not allowed" });
-  var local = src ? localScan(src) : Promise.resolve({ ok: true, hash: "" });
-  return local.then(function (loc) {
-    if (!loc.ok || !AI_SCAN_URL) return loc;
-    var hd = { "Content-Type": "application/json" }; if (AI_SCAN_KEY) hd.Authorization = "Bearer " + AI_SCAN_KEY;
-    return fetch(AI_SCAN_URL, { method: "POST", headers: hd, body: JSON.stringify({ kind: kind, image: src, title: meta.title || "", description: meta.desc || "", job_id: meta.jobId || "" }) })
-      .then(function (r) { return r.json(); })
-      .then(function (j) { return { ok: j.ok !== false, reason: j.reason || "", hash: loc.hash }; })
-      .catch(function () { return loc; });
-  }).catch(function () { return { ok: true, hash: "" }; });
-}
-var proofBusy = false;
-function taskProof(id, inp) {
-  var f = inp.files && inp.files[0]; if (!f || proofBusy) return;
-  var j = allJobs().filter(function (x) { return x.id === id; })[0]; if (!j) return;
-  var jp = j.per != null ? j.per : (j.budget || 0);
-  function stop(m) { toast(m); try { inp.value = ""; } catch (e) {} }
-  if (j.ownerId !== undefined && j.ownerId === myId()) { stop("You can't do your own job"); return; }
-  if ((state.subs || []).some(function (x) { return x.jobId === id; })) { stop("You already did this task"); return; }
-  if ((j.tasks || 1) - doneOf(j) <= 0) { stop("No slots left"); return; }
-  proofBusy = true; toast("Submitting...");
-  imgFromFile(f, 640, 0.6).then(function (src) {
-    return aiCheck("task", src, { title: j.title, jobId: id }).then(function (r) {
-      if (!r.ok) throw new Error(r.reason || "Proof not accepted");
-      if (r.hash && (state.subs || []).some(function (x) { return x.hash && hamming(x.hash, r.hash) <= 8; })) throw new Error("This image was already used");
-      return r;
-    });
+function submitProof() {
+  var task = proof.task;
+  if (!task || proof.busy) return;
+  var text = document.getElementById("pf-text").value.trim(), file = proof.file;
+  if (!text && !file) { toast("Add proof text or a screenshot"); return; }
+  if (!file && text.length < 10) { toast("Write a bit more detail"); return; }
+  proof.busy = true;
+  setProofBtn("Verifying\u2026", true);
+  proofResult("pend", "Checking your proof with AI\u2026", ["This can take a few seconds."]);
+  prepareImage(file).then(function (blob) {
+    var fd = new FormData();
+    fd.append("taskId", task.id);
+    fd.append("proofText", text);
+    if (blob) fd.append("proofImage", blob, "proof.jpg");
+    return api("/api/tasks/complete", { method: "POST", body: fd }, 90000);
   }).then(function (r) {
-    state.subs = state.subs || [];
-    state.subs.push({ id: Date.now().toString(36), jobId: id, hash: r.hash || "", time: Date.now() });
-    if (j.ownerId !== undefined) j.done = (j.done || 0) + 1; else { state.jd = state.jd || {}; state.jd[id] = (state.jd[id] || 0) + 1; }
-    add(jp); save(); render(); haptic();
-    toast("Task done! +" + money(jp));
-  }).catch(function (e) { toast((e && e.message) || "Could not submit. Try again."); })
-    .then(function () { proofBusy = false; try { inp.value = ""; } catch (e) {} });
-}
-function calcTotal() {
-  var n = parseInt(document.getElementById("j-tasks").value, 10) || 0, p = parseFloat(document.getElementById("j-per").value) || 0;
-  document.getElementById("j-total").value = money(r2(n * p));
-}
-function openJobForm(id) {
-  var j = id ? (state.jobs || []).filter(function (x) { return x.id === id; })[0] : null;
-  jobForm = { id: j ? j.id : null, img: j ? j.img : "" };
-  document.getElementById("jf-title").textContent = j ? "Edit job" : "Post a job";
-  var sel = document.getElementById("j-cat"); sel.innerHTML = JCATS.map(function (c) { return "<option>" + c + "</option>"; }).join("");
-  document.getElementById("j-title").value = j ? j.title : "";
-  document.getElementById("j-desc").value = j ? j.desc : "";
-  document.getElementById("j-tasks").value = j ? (j.tasks || 1) : "";
-  document.getElementById("j-per").value = j ? (j.per != null ? j.per : j.budget) : "";
-  calcTotal();
-  sel.value = j ? j.cat : JCATS[0];
-  showPrev();
-  document.getElementById("job-bg").classList.add("show");
-}
-function closeJobForm() { document.getElementById("job-bg").classList.remove("show"); }
-function showPrev() {
-  document.getElementById("j-prev").innerHTML = jobForm.img ? "<img src='" + jobForm.img + "' style='width:100%;border-radius:12px;display:block'>" : "Tap to add an image (optional)";
-}
-function pickImg(inp) {
-  var f = inp.files && inp.files[0]; if (!f) return;
-  toast("Processing image...");
-  function fromImg(im) {
-    try {
-      var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
-      var k = Math.min(1, 720 / Math.max(w, h)), c = document.createElement("canvas"), x;
-      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
-      x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
-      x.drawImage(im, 0, 0, c.width, c.height);
-      jobForm.img = c.toDataURL("image/jpeg", 0.72); showPrev(); toast("Image added");
-    } catch (e) { toast("Could not use this image. Try a JPG or PNG."); }
-    try { inp.value = ""; } catch (e) {}
-  }
-  function viaReader() {
-    var rd = new FileReader();
-    rd.onload = function () {
-      var im = new Image();
-      im.onload = function () { fromImg(im); };
-      im.onerror = function () { toast("Could not read this image. Try a JPG or PNG."); };
-      im.src = rd.result;
-    };
-    rd.onerror = function () { toast("Could not read this file. Try another image."); };
-    rd.readAsDataURL(f);
-  }
-  var url = URL.createObjectURL(f), im2 = new Image();
-  im2.onload = function () { fromImg(im2); URL.revokeObjectURL(url); };
-  im2.onerror = function () { URL.revokeObjectURL(url); viaReader(); };
-  im2.src = url;
-}
-function submitJob() {
-  var t = document.getElementById("j-title").value.trim(), d = document.getElementById("j-desc").value.trim();
-  var nt = parseInt(document.getElementById("j-tasks").value, 10), per = parseFloat(document.getElementById("j-per").value), cat = document.getElementById("j-cat").value;
-  if (t.length < 5) { toast("Title is too short"); return; }
-  if (d.length < 20) { toast("Write a longer description (20+ letters)"); return; }
-  if (!(nt >= 1 && nt <= 1000)) { toast("Total tasks must be 1 to 1000"); return; }
-  if (!(per >= 0.01)) { toast("Enter the per task budget"); return; }
-  var mineP = (state.jobs || []).filter(function (x) { return x.ownerId === myId() && x.status === "pending" && x.id !== jobForm.id; }).length;
-  if (mineP >= MAX_PENDING) { toast("You already have " + MAX_PENDING + " jobs waiting for review"); return; }
-  aiCheck("job", jobForm.img, { title: t, desc: d }).then(function (r) {
-    if (!r.ok) { toast("Not accepted: " + (r.reason || "please change it")); return; }
-    commitJob(t, d, cat, nt, per);
+    markDone(task.id);
+    if (session.user) { session.user.balance = r.balance; session.user.trustScore = r.trustScore; }
+    if (session.wallet) { session.wallet.balance = r.balance; session.wallet.totalEarned = num(session.wallet.totalEarned) + num(r.reward); }
+    cache.history = null;
+    stamp.history = 0;
+    stamp.board = 0;
+    renderAll();
+    haptic();
+    toast("Task done! +" + money(r.reward));
+    if (proof.task === task) {
+      var ai = r.ai || {};
+      proofResult("ok", "Approved +" + money(r.reward), [ai.reason || "Proof accepted", "AI score " + num(ai.score) + "/100"]);
+      setProofBtn("Done", false);
+      document.getElementById("pf-btn").onclick = function () { document.getElementById("pf-btn").onclick = submitProof; closeProof(); };
+      setTimeout(function () { if (proof.task === task && !proof.busy) { document.getElementById("pf-btn").onclick = submitProof; closeProof(); } }, 2200);
+    }
+    loadWallet(true);
+  }).catch(function (e) {
+    var data = e.data || {};
+    if (data.trustScore != null && session.user) { session.user.trustScore = data.trustScore; renderAll(); }
+    if (e.message === "Task already completed") {
+      markDone(task.id);
+      renderAll();
+      toast("Already completed");
+      closeProof(true);
+      return;
+    }
+    if (proof.task !== task) { toast(e.message); return; }
+    if (data.ai) {
+      proofResult("bad", "Not approved", [data.ai.reason || e.message, "AI score " + num(data.ai.score) + "/100", "Trust score " + num(data.trustScore)]);
+    } else {
+      proofResult("bad", e.message, []);
+    }
+    setProofBtn("Try again", false);
+  }).finally(function () {
+    proof.busy = false;
+    var b = document.getElementById("pf-btn");
+    if (b && b.textContent === "Verifying\u2026") setProofBtn("Submit proof", false);
   });
 }
-function commitJob(t, d, cat, nt, per) {
-  var snap = JSON.stringify(state.jobs || []);
-  state.jobs = state.jobs || [];
-  if (jobForm.id) {
-    var j = state.jobs.filter(function (x) { return x.id === jobForm.id; })[0];
-    j.title = t; j.desc = d; j.cat = cat; j.tasks = nt; j.per = per; j.budget = r2(nt * per); j.img = jobForm.img; j.status = "pending"; j.reason = ""; j.time = Date.now();
-  } else {
-    state.jobs.push({ id: Date.now().toString(36), title: t, desc: d, cat: cat, tasks: nt, per: per, budget: r2(nt * per), img: jobForm.img, owner: myName(), ownerId: myId(), uname: (user && user.username && /^[A-Za-z0-9_]+$/.test(user.username)) ? user.username : "", time: Date.now(), status: "pending", reason: "" });
-  }
-  if (!save()) { state.jobs = JSON.parse(snap); toast("Storage is full. Try a smaller image."); return; }
-  closeJobForm(); jobTabSel = "mine"; render(); haptic(); toast("Sent for review");
-}
-function delJob(id) {
-  if (!confirm("Delete this job?")) return;
-  state.jobs = (state.jobs || []).filter(function (x) { return x.id !== id; }); save(); render();
-}
-// ----- admin: job review -----
-function adJobApprove(id) {
-  var j = (state.jobs || []).filter(function (x) { return x.id === id; })[0]; if (!j) return;
-  j.status = "approved"; j.reason = ""; save(); render(); toast("Job approved");
-}
-function adJobReject(id) {
-  rejId = id; document.getElementById("rej-text").value = "";
-  document.getElementById("rej-chips").innerHTML = REJ_REASONS.map(function (r, i) { return "<span onclick='setRej(" + i + ")'>" + r + "</span>"; }).join("");
-  document.getElementById("rej-bg").classList.add("show");
-}
-function setRej(i) { document.getElementById("rej-text").value = REJ_REASONS[i]; }
-function closeRej() { document.getElementById("rej-bg").classList.remove("show"); }
-function confirmRej() {
-  var r = document.getElementById("rej-text").value.trim();
-  if (r.length < 5) { toast("Write a reason"); return; }
-  var j = (state.jobs || []).filter(function (x) { return x.id === rejId; })[0]; if (!j) return;
-  j.status = "rejected"; j.reason = r; save(); closeRej(); render(); toast("Job rejected");
-}
-function adminSetup() { return ADMIN_IDS.length === 0; }
-function isAdmin() { return adminSetup() || !!(user && ADMIN_IDS.indexOf(user.id) !== -1); }
-function applyCfg() {
-  var c = state.cfg || {};
-  if (c.min != null) MIN_WITHDRAW = c.min;
-  if (c.ref != null) REFERRAL_BONUS = c.ref;
-  if (c.bk) DEPOSIT_NUMBER.bkash = c.bk;
-  if (c.ng) DEPOSIT_NUMBER.nagad = c.ng;
-  if (c.prizes) PRIZES = c.prizes;
-  if (c.tasks) TASKS = c.tasks;
-}
-function board() {
-  var a = DEMO.map(function (d) { return { n: d[0], a: d[1] }; });
-  a.push({ n: myName(), a: state.weekEarned || 0, me: 1 });
-  a.sort(function (x, y) { return y.a - x.a; });
-  return a;
-}
-function weekIdx(ms) { return Math.floor((ms / 864e5 + 3) / 7); }   // weeks start Monday 00:00 UTC
-function rollWeek() {
-  var w = weekIdx(Date.now());
-  if (state.week === undefined) { state.week = w; state.weekEarned = state.weekEarned || 0; save(); return; }
-  if (state.week !== w) {
-    var rk = 1; board().forEach(function (u, i) { if (u.me) rk = i + 1; });
-    var pz = PRIZES[rk - 1] || 0;
-    if (pz > 0 && (state.weekEarned || 0) > 0) state.prizePending = r2((state.prizePending || 0) + pz);
-    state.week = w; state.weekEarned = 0; save();
-  }
-}
-function claimPrize() {
-  var v = state.prizePending || 0; if (v <= 0) return;
-  state.balance = r2(state.balance + v); state.prizePending = 0; save(); render(); haptic();
-  toast("Weekly prize: +" + money(v));
-}
-// ----- admin -----
-function fillCfg() {
-  var w = document.getElementById("ad-warn");
-  w.style.display = adminSetup() ? "block" : "none";
-  w.innerHTML = "<b class='bad'>Setup mode</b><div class='muted' style='margin-top:6px'>Anyone can open this panel until you put your Telegram ID in ADMIN_IDS. Your ID: <b style='color:#fff'>" + (user ? user.id : "open inside Telegram to see it") + "</b></div>";
-  document.getElementById("a-min").value = MIN_WITHDRAW;
-  document.getElementById("a-ref").value = REFERRAL_BONUS;
-  document.getElementById("a-bk").value = DEPOSIT_NUMBER.bkash;
-  document.getElementById("a-ng").value = DEPOSIT_NUMBER.nagad;
-  document.getElementById("a-prizes").value = PRIZES.join(", ");
-}
-function saveCfg() {
-  var mn = parseFloat(document.getElementById("a-min").value), rf = parseFloat(document.getElementById("a-ref").value);
-  var pr = document.getElementById("a-prizes").value.split(",").map(function (x) { return parseFloat(x); }).filter(function (x) { return x > 0; });
-  if (!(mn >= 0) || !(rf >= 0)) { toast("Check the numbers"); return; }
-  state.cfg = state.cfg || {};
-  state.cfg.min = mn; state.cfg.ref = rf; state.cfg.prizes = pr;
-  state.cfg.bk = document.getElementById("a-bk").value.trim(); state.cfg.ng = document.getElementById("a-ng").value.trim();
-  applyCfg(); save(); render(); toast("Settings saved");
-}
-function adReq(t, ok) {
-  var r = (state.requests || []).filter(function (x) { return x.time === t; })[0];
-  if (!r || r.status !== "pending") return;
-  if (ok) { r.status = "approved"; if (r.type === "deposit") state.balance = r2(state.balance + r.amount); }
-  else { r.status = "rejected"; if (r.type === "withdraw") state.balance = r2(state.balance + r.amount); }
-  save(); render(); toast(ok ? "Approved" : "Rejected");
-}
-function adTaskAdd() {
-  var n = document.getElementById("a-tname").value.trim(), rw = parseFloat(document.getElementById("a-trew").value);
-  if (!n || !(rw > 0)) { toast("Enter name and reward"); return; }
-  var id = 1; TASKS.forEach(function (k) { if (k.id >= id) id = k.id + 1; });
-  TASKS.push({ id: id, name: n, reward: rw });
-  state.cfg = state.cfg || {}; state.cfg.tasks = TASKS;
-  document.getElementById("a-tname").value = ""; document.getElementById("a-trew").value = "";
-  save(); render(); toast("Task added");
-}
-function adTaskSet(id) {
-  var v = parseFloat(document.getElementById("tr-" + id).value);
-  if (!(v > 0)) { toast("Enter a reward"); return; }
-  TASKS.forEach(function (k) { if (k.id === id) k.reward = v; });
-  state.cfg = state.cfg || {}; state.cfg.tasks = TASKS;
-  document.getElementById("tr-" + id).blur(); save(); render(); toast("Reward saved");
-}
-function adTaskDel(id) {
-  TASKS = TASKS.filter(function (k) { return k.id !== id; });
-  state.cfg = state.cfg || {}; state.cfg.tasks = TASKS; save(); render();
-}
-function adAddBal() {
-  var v = parseFloat(document.getElementById("a-bal").value);
-  if (isNaN(v)) { toast("Enter an amount"); return; }
-  state.balance = Math.max(0, r2(state.balance + v)); document.getElementById("a-bal").value = "";
-  save(); render(); toast("Balance updated");
-}
-function renderAdmin() {
-  var rq = document.getElementById("ad-req"); if (!rq) return;
-  var pend = 0, paid = 0, dep = 0;
-  (state.requests || []).forEach(function (r) {
-    if (r.status === "pending") pend++;
-    if (r.status === "approved") { if (r.type === "withdraw") paid += r.amount; else dep += r.amount; }
-  });
-  document.getElementById("ad-stats").innerHTML =
-    "<div class='gb stat'><b>" + pend + "</b><span>Pending</span></div><div class='gb stat'><b>" + money(paid) + "</b><span>Paid out</span></div><div class='gb stat'><b>" + money(dep) + "</b><span>Deposits</span></div>";
-  var h = "";
-  (state.requests || []).slice(-20).reverse().forEach(function (r) {
-    var nm = (r.type === "withdraw" ? "Withdraw" : "Deposit") + " - " + (r.method === "bkash" ? "bKash" : "Nagad");
-    h += "<div class='gb pad' style='margin-bottom:12px'><div class='chb'><div><b>" + nm + "</b><div class='muted'>" + esc(r.number) + (r.trx ? " | " + esc(r.trx) : "") + "</div></div><div class='reward'>" + money(r.amount) + "</div></div>";
-    if (r.status === "pending") h += "<div class='btns' style='margin-top:12px'><button class='btn c' style='font-size:15px;padding:10px' onclick='adReq(" + r.time + ",1)'>Approve</button><button class='btn' style='font-size:15px;padding:10px;border-color:#ff5c7a;color:#ff8da0' onclick='adReq(" + r.time + ",0)'>Reject</button></div>";
-    else h += "<div class='" + (r.status === "approved" ? "ok" : "bad") + "' style='margin-top:8px;font-size:14px'>" + r.status + "</div>";
-    h += "</div>";
-  });
-  rq.innerHTML = h || "<div class='muted' style='padding:6px 4px'>No requests yet</div>";
-  var js = (state.jobs || []).slice().sort(function (a, b) { return (a.status === "pending" ? 0 : 1) - (b.status === "pending" ? 0 : 1) || b.time - a.time; });
-  var pj = js.filter(function (j) { return j.status === "pending"; }).length, jh = "";
-  js.forEach(function (j) { jh += jobHTML(j, "admin"); });
-  setT("ad-jobs-title", "JOB REVIEW (" + pj + " pending)");
-  document.getElementById("ad-jobs").innerHTML = jh || "<div class='muted' style='padding:6px 4px'>No jobs submitted yet</div>";
-  var t = "";
-  var tot = 0; TASKS.forEach(function (k) { tot += k.reward; });
-  t = "<div class='muted' style='margin-bottom:8px'>Total tasks: <b style='color:#fff'>" + TASKS.length + "</b> | Total reward: <b style='color:var(--cyan)'>" + money(tot) + "</b></div>";
-  TASKS.forEach(function (k) {
-    t += "<div class='hist' style='align-items:center;gap:8px'><span style='flex:1'>" + esc(k.name) + "</span><input id='tr-" + k.id + "' type='number' step='0.01' value='" + k.reward + "' style='width:78px;padding:7px 8px;border-radius:10px;background:rgba(0,0,0,.45);border:1px solid rgba(180,92,255,.55);color:#fff;font-size:14px'><span style='color:var(--cyan);cursor:pointer' onclick='adTaskSet(" + k.id + ")'>Save</span><span style='color:#ff8da0;cursor:pointer' onclick='adTaskDel(" + k.id + ")'>Delete</span></div>";
-  });
-  var fa = document.activeElement;
-  if (!(fa && fa.id && fa.id.indexOf("tr-") === 0)) document.getElementById("ad-tasks").innerHTML = t;
-}
-var DEMO = [["Rahim", 4.2], ["Sadia", 3.8], ["Tanvir", 3.1], ["Nusrat", 2.7], ["Imran", 2.2], ["Mitu", 1.8], ["Hasan", 1.4], ["Farzana", 0.9], ["Sajib", 0.6]];
-var PRIZES = [5, 3, 2, 1, 0.5];
-var CH = [
-  { id: "mine", name: "Mine 10 times", goal: 10, reward: 0.50, val: function () { return state.mines || 0; } },
-  { id: "tasks", name: "Complete 2 tasks", goal: 2, reward: 0.30, val: function () { return state.tasksToday || 0; } },
-  { id: "invite", name: "Invite 1 friend", goal: 1, reward: 1.00, val: function () { return state.invited || 0; } }
-];
-function esc(x) { return String(x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-function setT(id, v) { var e = document.getElementById(id); if (e) e.textContent = v; }
-function myName() { return user ? (user.username ? "@" + user.username : user.first_name) : "You"; }
-function claimCh(id) {
-  var c = CH.filter(function (x) { return x.id === id; })[0];
-  state.claimed = state.claimed || [];
-  if (!c || state.claimed.indexOf(id) !== -1 || c.val() < c.goal) return;
-  state.claimed.push(id); add(c.reward); save(); render(); haptic();
-  toast("Challenge reward: +" + money(c.reward));
-}
-function renderExtra() {
-  var inv = state.invited || 0;
-  setT("hello", user ? "Welcome back, " + myName() : "Welcome back");
-  setT("m-week", "This week +" + money(state.weekEarned || 0)); setT("m-total", "Total " + money(state.earned || 0));
-  setT("st-invited", inv); setT("st-earned", money(inv * REFERRAL_BONUS)); setT("st-bonus", money(REFERRAL_BONUS));
-  setT("p-earned", money(state.earned || 0)); setT("p-mines", state.mines || 0); setT("p-tasks", state.done.length);
-  var tl = TASKS.length, tdone = 0, tsum = 0, rem = [], mn = 0, mx = 0, remSum = 0;
-  TASKS.forEach(function (k) { tsum += k.reward; if (state.done.indexOf(k.id) !== -1) tdone++; else { rem.push(k); remSum += k.reward; } });
-  var ts = document.getElementById("task-stats");
-  if (ts) ts.innerHTML = "<div class='gb stat'><b>" + tl + "</b><span>Total tasks</span></div><div class='gb stat'><b>" + tdone + "/" + tl + "</b><span>Completed</span></div><div class='gb stat'><b>" + money(tsum) + "</b><span>Total reward</span></div>";
-  if (rem.length) { var rs = rem.map(function (k) { return k.reward; }); mn = Math.min.apply(null, rs); mx = Math.max.apply(null, rs); }
-  setT("hb-title", rem.length ? rem.length + " task" + (rem.length > 1 ? "s" : "") + " available" : "No tasks available right now");
-  setT("hb-text", rem.length ? "Earn " + (mn === mx ? money(mn) : money(mn) + " - " + money(mx)) + " per task. Total " + money(remSum) + " to earn. Tap to start." : "Check back later or complete actions to earn rewards");
-  var sw = document.getElementById("sw-hap"); if (sw) sw.className = "sw" + (state.haptics === false ? "" : " on");
 
-  var all = board();
-  var cols = ["#ffd34d", "#cfd8e8", "#ff9a5c"], med = ["\uD83E\uDD47", "\uD83E\uDD48", "\uD83E\uDD49"], ph = "";
-  [1, 0, 2].forEach(function (i) {
-    var u = all[i];
-    ph += "<div class='gb pod p" + (i + 1) + "' style='box-shadow:0 0 18px " + cols[i] + "77'><div class='medal'>" + med[i] + "</div><div class='av' style='border-color:" + cols[i] + ";color:" + cols[i] + "'>" + esc(u.n.replace("@", "").charAt(0).toUpperCase()) + "</div><div class='nm'>" + esc(u.n) + "</div><div class='am'>" + money(u.a) + "</div>" + (PRIZES[i] ? "<div class='muted' style='font-size:12px'>Prize " + money(PRIZES[i]) + "</div>" : "") + "</div>";
-  });
-  var pd = document.getElementById("podium"); if (pd) pd.innerHTML = ph;
-  var lh = "";
-  all.slice(3).forEach(function (u, k) {
-    lh += "<div class='gb lrow" + (u.me ? " me" : "") + "'><div class='rk'>" + (k + 4) + "</div><div class='nm'>" + esc(u.n) + (u.me ? " (you)" : "") + "</div><div class='reward'>" + money(u.a) + (PRIZES[k + 3] ? " <span class='muted'>(prize " + money(PRIZES[k + 3]) + ")</span>" : "") + "</div></div>";
-  });
-  var ll = document.getElementById("lb-list"); if (ll) ll.innerHTML = lh;
-  var rank = 1; all.forEach(function (u, i) { if (u.me) rank = i + 1; });
-  setT("lb-me", "Your rank: #" + rank + "  |  This week " + money(state.weekEarned || 0));
-
-  var pz = ""; PRIZES.forEach(function (v, i) { pz += "<div class='gb stat' style='padding:10px 2px'><span>#" + (i + 1) + "</span><b style='font-size:15px;color:var(--cyan)'>" + money(v) + "</b></div>"; });
-  var pe = document.getElementById("lb-prizes"); if (pe) pe.innerHTML = pz;
-  var left = (((weekIdx(Date.now()) + 1) * 7 - 3) * 864e5) - Date.now(), dd = Math.floor(left / 864e5), hh2 = Math.floor(left % 864e5 / 36e5), mm = Math.floor(left % 36e5 / 6e4);
-  setT("lb-timer", "Week ends in " + dd + "d " + hh2 + "h " + mm + "m");
-  var cb = document.getElementById("lb-claim");
-  if (cb) cb.innerHTML = (state.prizePending || 0) > 0 ? "<div class='gb pad' style='margin-bottom:14px'><div class='chb'><div><b>Weekly prize ready!</b><div class='reward'>+" + money(state.prizePending) + "</div></div><button onclick='claimPrize()'>Claim</button></div></div>" : "";
-  var ch = "";
-  CH.forEach(function (c) {
-    var v = Math.min(c.val(), c.goal), cl = (state.claimed || []).indexOf(c.id) !== -1, ok = v >= c.goal;
-    ch += "<div class='gb pad' style='margin-bottom:14px'><div class='chb'><div><b>" + c.name + "</b><div class='muted' style='margin-top:3px'>Reward <span class='reward'>+" + money(c.reward) + "</span></div></div><button " + (cl || !ok ? "disabled" : "") + " onclick=\"claimCh('" + c.id + "')\">" + (cl ? "Claimed" : ok ? "Claim" : v + "/" + c.goal) + "</button></div><div class='bar'><i style='width:" + (v / c.goal * 100) + "%'></i></div></div>";
-  });
-  var cc = document.getElementById("ch-list"); if (cc) cc.innerHTML = ch;
-
-  var rq = (state.requests || []).slice(-5).reverse(), hh = "";
-  rq.forEach(function (r) {
-    hh += "<div class='hist'><span>" + (r.type === "withdraw" ? "Withdraw" : "Deposit") + " - " + (r.method === "bkash" ? "bKash" : "Nagad") + "</span><span class='" + (r.status === "pending" ? "pend" : r.status === "approved" ? "ok" : "bad") + "'>" + (r.type === "withdraw" ? "-" : "+") + money(r.amount) + " " + r.status + "</span></div>";
-  });
-  renderJobs();
-  renderAdmin();
-  var hl = document.getElementById("hist-list"); if (hl) hl.innerHTML = hh || "<div class='muted' style='padding:10px 0'>No requests yet</div>";
-}
+// ===== Referral, profile actions =====
 function copyLink() {
+  if (!refLink) { toast("Link not available yet"); return; }
   function ok() { toast("Link copied"); }
   function fallback() {
     var ta = document.createElement("textarea");
@@ -1082,22 +1018,69 @@ function copyLink() {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(refLink).then(ok, fallback);
   else fallback();
 }
-document.getElementById("uname").textContent = user ? (user.username ? "@" + user.username : user.first_name) : "Open inside Telegram";
-document.getElementById("uid").textContent = user ? user.id : "—";
+function shareLink() {
+  if (!refLink) { toast("Link not available yet"); return; }
+  openTg("https://t.me/share/url?url=" + encodeURIComponent(refLink) + "&text=" + encodeURIComponent("Join SL Global and earn rewards! Use my link:"));
+}
+function support() { if (SUPPORT_USERNAME) openTg("https://t.me/" + SUPPORT_USERNAME); }
+function toggleHap() {
+  hapticsOn = !hapticsOn;
+  store(HAP_KEY, hapticsOn ? "on" : "off");
+  renderProfile();
+}
 
+// ===== Navigation =====
+var PAGE_LOAD = {
+  home: function () { loadTasks(); loadWallet(); },
+  tasks: function () { loadTasks(); },
+  wallet: function () { loadWallet(); loadHistory(); },
+  team: function () { loadReferral(); },
+  leaderboard: function () { loadBoard(); },
+  profile: function () { loadProfile().catch(function () {}); loadWallet(); }
+};
+var NAVMAP = { leaderboard: "home" };
 function go(p) {
-  if (p === "admin") { if (!isAdmin()) { toast("Admins only"); return; } fillCfg(); }
+  if (!PAGE_LOAD.hasOwnProperty(p)) return;
+  currentPage = p;
   document.querySelectorAll(".page").forEach(function (s) { s.classList.toggle("active", s.id === p); });
   document.querySelectorAll(".ni").forEach(function (b) { b.classList.toggle("active", b.dataset.p === (NAVMAP[p] || p)); });
   window.scrollTo(0, 0);
+  if (session.user) PAGE_LOAD[p]();
 }
 document.querySelectorAll(".ni").forEach(function (b) { b.onclick = function () { go(b.dataset.p); }; });
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden && session.user && PAGE_LOAD[currentPage]) PAGE_LOAD[currentPage]();
+});
 
-applyCfg();
-rollWeek();
-render();
-setInterval(renderExtra, 60000);
-if (isAdmin()) { document.getElementById("admin-btn").style.display = "block"; document.getElementById("top-admin").style.display = "block"; }
+// ===== Hide the parts that have no backend yet =====
+function applyAvailability() {
+  hide(".grid [onclick*=\"mine(\"]");
+  hide(".grid [onclick*=\"'challenge'\"]");
+  hide(".grid [onclick*=\"'jobs'\"]");
+  hide("#home .btns");
+  hide("#wallet .btns");
+  var methods = document.querySelector("#wallet .mrow");
+  if (methods && methods.parentNode) methods.parentNode.style.display = "none";
+  hide("#jt-title");
+  hide("#jobtask-list");
+  hide("#lb-claim");
+  hide("#lb-prizes");
+  hide("#lb-timer");
+  var prizeLabel = document.getElementById("lb-prizes").previousElementSibling;
+  if (prizeLabel) prizeLabel.textContent = "TOP EARNERS";
+  var histLabel = document.getElementById("hist-list").previousElementSibling;
+  if (histLabel) histLabel.textContent = "Recent activity";
+  var trustLabel = document.getElementById("p-mines").nextElementSibling;
+  if (trustLabel) trustLabel.textContent = "Trust score";
+  var out = document.querySelector("#profile [onclick*=\"resetData\"]");
+  if (out) { out.textContent = "Log out"; out.onclick = logout; }
+  if (!SUPPORT_USERNAME) hide("#profile [onclick*=\"support(\"]");
+}
+
+applyAvailability();
+setT("hb-title", "Loading tasks\u2026");
+setT("hb-text", "");
+boot();
 </script>
 </body>
 </html>
