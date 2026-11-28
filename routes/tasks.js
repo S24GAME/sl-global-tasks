@@ -1,30 +1,20 @@
-// task.js - sl-global-tasks + Gemini AI Verification
+// routes/tasks.js
 const express = require('express');
-const admin = require('firebase-admin');
 const multer = require('multer');
 const fs = require('fs');
 require('dotenv').config();
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
+// ✅ Firebase এখন firebase.js থেকে আসবে, এখানে আর initialize হবে না
+const { db, admin } = require('../firebase');
+
 const router = express.Router();
-
-// --- Firebase Admin ---
-const serviceAccount = require('./sl-global-tasks-firebase-adminsdk-fbsvc-78c88e4853.json');
-
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
-  });
-}
-
-const db = admin.firestore();
 const upload = multer({ dest: 'uploads/' });
 
-// --- Gemini Setup ---
+// --- Gemini ---
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
 
-// ================= GEMINI VERIFY TASK =================
 async function verifyTask(taskTitle, proofText, filePath) {
   try {
     const prompt = `
@@ -37,7 +27,7 @@ Rules:
 2. If proof looks real and task is completed -> approved: true
 3. Be strict. Don't approve cheating.
 
-Return ONLY valid JSON, no markdown, no extra text.
+Return ONLY valid JSON, no markdown.
 Format:
 {
   "approved": true/false,
@@ -45,10 +35,8 @@ Format:
   "reason": "short reason in simple English"
 }
 `;
-
     let parts = [{ text: prompt }];
 
-    // যদি ছবি প্রুফ থাকে, ছবিটাও Gemini কে দাও
     if (filePath && fs.existsSync(filePath)) {
       const imageData = fs.readFileSync(filePath);
       parts.push({
@@ -60,25 +48,17 @@ Format:
     }
 
     const result = await model.generateContent(parts);
-    const response = await result.response;
-    let text = response.text();
-
-    // Gemini অনেক সময় ```json দিয়ে দেয়, ওইটা পরিষ্কার করি
+    let text = (await result.response).text();
     text = text.replace(/```json|```/g, '').trim();
     return text;
-
   } catch (err) {
     console.error('Gemini Error:', err.message);
-    return JSON.stringify({
-      approved: false,
-      score: 0,
-      reason: "AI verification failed, try again"
-    });
+    return JSON.stringify({ approved: false, score: 0, reason: "AI verification failed, try again" });
   }
 }
 
-// ================= COMPLETE TASK ROUTE =================
-router.post('/complete-task', upload.single('proofImage'), async (req, res) => {
+// ✅ Route আগের মতোই /complete
+router.post('/complete', upload.single('proofImage'), async (req, res) => {
   try {
     const { userId, taskId, proofText } = req.body;
 
@@ -105,12 +85,8 @@ router.post('/complete-task', upload.single('proofImage'), async (req, res) => {
       return res.status(400).json({ success: false, message: "Task already completed" });
     }
 
-    // AI Verification - Gemini
-    const aiRaw = await verifyTask(
-      task.title || "",
-      proofText,
-      req.file ? req.file.path : null
-    );
+    // AI Verification
+    const aiRaw = await verifyTask(task.title || "", proofText, req.file ? req.file.path : null);
 
     let aiResult;
     try {
