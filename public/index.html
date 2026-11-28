@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>SL Global</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--cyan:#2ee6ff;--purple:#b45cff;--blue:#2aa7ff;--text:#fff;--muted:#8fa3c4}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;background:#03030a;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{background:radial-gradient(ellipse at 20% 0%,rgba(120,60,255,.18),transparent 50%),radial-gradient(ellipse at 90% 60%,rgba(0,200,255,.10),transparent 50%),#03030a;background-attachment:fixed}
+svg{display:block}
+#app{width:100%;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px) + 14px) 16px calc(104px + env(safe-area-inset-bottom,0px))}
+
+/* top bar */
+.top{display:flex;justify-content:space-between;align-items:center;margin:6px 4px 18px}
+.brand{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700;color:var(--cyan);text-shadow:0 0 12px rgba(46,230,255,.55)}
+.x{color:var(--purple);cursor:pointer;filter:drop-shadow(0 0 6px rgba(180,92,255,.8));padding:4px}
+
+/* glowing gradient-border glass card */
+.gb{border:1.5px solid transparent;border-radius:24px;
+ background:
+  radial-gradient(circle at 12% 20%,rgba(150,70,255,.28),transparent 38%) padding-box,
+  radial-gradient(circle at 85% 80%,rgba(0,200,255,.22),transparent 40%) padding-box,
+  radial-gradient(circle at 60% 10%,rgba(255,255,255,.07),transparent 30%) padding-box,
+  linear-gradient(#0a0a16,#0a0a16) padding-box,
+  linear-gradient(125deg,var(--cyan),var(--purple) 55%,var(--cyan)) border-box;
+ box-shadow:0 0 18px rgba(46,230,255,.22),0 0 22px rgba(180,92,255,.22)}
+.bal{padding:16px 18px 18px;margin-bottom:22px;position:relative}
+.bal .lbl{text-align:center;color:var(--muted);font-size:20px;margin-top:6px}
+.badge{position:absolute;right:16px;top:16px;display:flex;align-items:center;gap:5px;font-size:13px;font-weight:800;color:#fff;border:1.2px solid var(--purple);border-radius:12px;padding:5px 9px;background:rgba(180,92,255,.12);box-shadow:0 0 10px rgba(180,92,255,.4)}
+.badge svg{color:var(--purple)}
+.amount{text-align:center;font-size:56px;font-weight:800;margin:4px 0 14px;text-shadow:0 0 18px rgba(255,255,255,.55),0 0 34px rgba(46,230,255,.4)}
+.btns{display:flex;gap:14px}
+.btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 6px;border-radius:999px;background:rgba(255,255,255,.04);color:#fff;font-size:18px;font-weight:700;border:1.5px solid;cursor:pointer;transition:transform .1s}
+.btn:active{transform:scale(.96)}
+.btn.c{border-color:var(--cyan);box-shadow:0 0 14px rgba(46,230,255,.4),inset 0 0 12px rgba(46,230,255,.12)}
+.btn.c svg{color:var(--cyan)}
+.btn.p{border-color:var(--purple);box-shadow:0 0 14px rgba(180,92,255,.45),inset 0 0 12px rgba(180,92,255,.14)}
+.btn.p svg{color:var(--purple)}
+
+/* actions */
+.title{display:flex;align-items:center;gap:14px;margin:0 2px 16px;color:var(--cyan);font-size:14px;letter-spacing:7px;text-shadow:0 0 10px rgba(46,230,255,.6)}
+.title::before,.title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(46,230,255,.55))}
+.title::after{background:linear-gradient(90deg,rgba(46,230,255,.55),transparent)}
+.title span{padding-left:7px}
+.grid{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(110px,1fr);gap:14px;margin-bottom:18px;flex:1}
+.act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:110px;border-radius:20px;cursor:pointer;font-size:20px;font-weight:600;transition:transform .1s}
+.act:active{transform:scale(.95)}
+.act.c svg{color:var(--cyan);filter:drop-shadow(0 0 7px rgba(46,230,255,.8))}
+.act.p svg{color:var(--purple);filter:drop-shadow(0 0 7px rgba(180,92,255,.8))}
+
+/* tasks empty box */
+.empty{border-radius:22px;padding:20px 16px 22px;text-align:center}
+.empty svg{margin:0 auto 12px;color:var(--purple);filter:drop-shadow(0 0 7px rgba(180,92,255,.8))}
+.empty h3{font-size:19px;font-weight:500;color:#9fb4d8}
+.empty p{font-size:14px;color:#6f9be0;margin-top:8px}
+
+/* inner pages */
+.page{display:none}.page.active{display:block}#home.active{display:flex;flex-direction:column;flex:1}
+h2.pt{font-size:24px;margin:4px 4px 16px;color:var(--cyan);text-shadow:0 0 12px rgba(46,230,255,.5)}
+.task{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px;margin-bottom:14px;cursor:pointer;border-radius:20px}
+.task.done{opacity:.45;cursor:default}
+.task b{display:block;font-size:16px;margin-bottom:4px}
+.muted{color:var(--muted);font-size:14px}
+.reward{color:var(--cyan);font-weight:800;white-space:nowrap;text-shadow:0 0 8px rgba(46,230,255,.5)}
+.pad{padding:20px;margin-bottom:18px}
+.big{font-size:48px;font-weight:800;text-align:center;margin:8px 0 18px;text-shadow:0 0 18px rgba(255,255,255,.5),0 0 30px rgba(46,230,255,.4)}
+.link{word-break:break-all;background:rgba(0,0,0,.5);border:1px solid rgba(46,230,255,.5);border-radius:14px;padding:12px;font-size:13px;color:var(--cyan);margin:12px 0 16px}
+.val{font-size:22px;font-weight:800;margin-top:6px}
+
+/* bottom nav */
+.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));width:calc(100% - 28px);display:flex;justify-content:space-between;padding:10px 8px;z-index:10;border-radius:26px;
+ background:linear-gradient(rgba(8,8,18,.94),rgba(8,8,18,.94)) padding-box,linear-gradient(120deg,var(--purple),var(--cyan),var(--purple)) border-box;border:1.5px solid transparent;box-shadow:0 0 20px rgba(180,92,255,.4),0 0 20px rgba(46,230,255,.25);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.ni{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;color:#7d8aa5;background:none;border:0;cursor:pointer;padding:4px 0}
+.ni.active{color:var(--cyan);font-weight:700}
+.ni.active svg{filter:drop-shadow(0 0 7px rgba(46,230,255,.9))}
+
+#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translate(-50%,-90px);background:#0a0a16;border:1px solid var(--cyan);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;transition:transform .25s;z-index:20;box-shadow:0 0 14px rgba(46,230,255,.4);white-space:nowrap}
+#toast.show{transform:translate(-50%,0)}
+
+/* payment sheet */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;z-index:30}
+.sheet-bg.show{display:flex}
+.sheet{width:100%;border-radius:26px 26px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow-y:auto}
+.sheet h3{font-size:22px;color:var(--cyan);text-shadow:0 0 12px rgba(46,230,255,.5);display:flex;justify-content:space-between;align-items:center}
+.sheet h3 span{color:var(--purple);font-size:28px;cursor:pointer;line-height:1}
+.methods{display:flex;gap:12px;margin:16px 0}
+.m{flex:1;padding:12px 6px;border-radius:16px;border:1.5px solid rgba(255,255,255,.15);display:grid;place-items:center;background:rgba(255,255,255,.04);cursor:pointer}
+.m.sel.bk{border-color:#e2136e;box-shadow:0 0 16px rgba(226,19,110,.6)}
+.m.sel.ng{border-color:#f6921e;box-shadow:0 0 16px rgba(246,146,30,.6)}
+.fld{display:block;margin-bottom:12px}
+.fld small{display:block;color:var(--muted);font-size:13px;margin-bottom:5px}
+.fld input{width:100%;padding:13px 14px;border-radius:14px;background:rgba(0,0,0,.45);border:1.2px solid rgba(180,92,255,.55);color:#fff;font-size:16px;outline:none}
+.fld input:focus{border-color:var(--cyan);box-shadow:0 0 10px rgba(46,230,255,.4)}
+.sendto{border:1px dashed var(--cyan);border-radius:14px;padding:12px;margin-bottom:12px;font-size:14px;color:var(--muted)}
+.sendto b{display:block;color:#fff;font-size:20px;margin-top:4px;letter-spacing:1px}
+.mrow{display:flex;gap:12px}.mrow .m{pointer-events:none}
+
+/* leaderboard, challenge, referral, settings */
+.back{color:var(--purple);margin-right:8px;cursor:pointer;padding:0 6px}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:8px 0 20px}
+.pod{flex:1;text-align:center;padding:12px 4px;border-radius:20px 20px 10px 10px;min-width:0}
+.pod.p1{min-height:158px}.pod.p2{min-height:128px}.pod.p3{min-height:112px}
+.medal{font-size:22px;margin-bottom:4px}
+.av{width:44px;height:44px;border-radius:50%;margin:0 auto 6px;display:grid;place-items:center;font-weight:800;font-size:18px;background:#14142a;border:2px solid}
+.pod .nm{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+.pod .am{color:var(--cyan);font-size:13px;font-weight:800;margin-top:2px}
+.lrow{display:flex;align-items:center;gap:12px;padding:13px 14px;margin-bottom:10px;border-radius:16px}
+.lrow .rk{width:26px;font-weight:800;color:var(--muted)}
+.lrow .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow.me{box-shadow:0 0 20px rgba(46,230,255,.7)}
+.mine-rank{text-align:center;color:var(--muted);font-size:14px;margin-bottom:14px}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--purple),var(--cyan));box-shadow:0 0 10px var(--cyan)}
+.chb{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.chb button{padding:9px 14px;border-radius:999px;border:1.3px solid var(--cyan);background:transparent;color:var(--cyan);font-weight:700;font-size:13px;white-space:nowrap}
+.chb button[disabled]{border-color:#444;color:#777}
+.chips{display:flex;gap:8px;margin:-2px 0 14px}
+.chips span{flex:1;text-align:center;padding:8px;border-radius:12px;border:1px solid var(--cyan);color:var(--cyan);font-size:13px;cursor:pointer}
+.code{font-size:28px;font-weight:800;letter-spacing:3px;text-shadow:0 0 14px rgba(180,92,255,.9);margin-top:4px}
+.stats{display:flex;gap:12px;margin-bottom:18px}
+.stat{flex:1;text-align:center;padding:14px 4px;border-radius:18px}
+.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--muted)}
+.steps{margin:10px 0 0 18px;color:var(--muted);font-size:14px;line-height:1.7}
+.set{display:flex;justify-content:space-between;align-items:center;padding:12px 0}
+.sw{width:46px;height:26px;border-radius:99px;background:#1a1a22;border:1px solid var(--muted);position:relative;cursor:pointer}
+.sw i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#888;transition:.2s}
+.sw.on{border-color:var(--cyan);box-shadow:0 0 10px rgba(46,230,255,.5)}
+.sw.on i{left:22px;background:var(--cyan)}
+.hist{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px}
+.pend{color:#ffc857}
+.stline{display:flex;justify-content:space-between;margin-top:14px;text-align:center}
+.stline div{flex:1}.stline b{display:block;font-size:18px}
+.ok{color:#5cffb0}.bad{color:#ff7b8f}
+
+/* ===== premium polish ===== */
+@property --ang{syntax:"<angle>";initial-value:0deg;inherits:false}
+@keyframes spin{to{--ang:360deg}}
+.bal{background:
+  radial-gradient(circle at 12% 20%,rgba(150,70,255,.32),transparent 40%) padding-box,
+  radial-gradient(circle at 88% 85%,rgba(0,200,255,.26),transparent 42%) padding-box,
+  linear-gradient(160deg,rgba(255,255,255,.10),transparent 40%) padding-box,
+  linear-gradient(#0a0a16,#0a0a16) padding-box,
+  conic-gradient(from var(--ang),var(--cyan),var(--purple),#ffd34d,var(--purple),var(--cyan)) border-box;
+  animation:spin 7s linear infinite;box-shadow:0 0 26px rgba(180,92,255,.35),0 0 40px rgba(46,230,255,.18)}
+.badge{color:#ffe08a;border-color:#ffd34d;background:linear-gradient(135deg,rgba(255,211,77,.20),rgba(255,160,40,.08));box-shadow:0 0 12px rgba(255,211,77,.5)}
+.badge svg{color:#ffd34d}
+body::before,body::after{content:"";position:fixed;width:300px;height:300px;border-radius:50%;filter:blur(64px);opacity:.32;z-index:-1;pointer-events:none}
+body::before{background:#7a2cff;top:-110px;left:-110px;animation:drift 14s ease-in-out infinite alternate}
+body::after{background:#00b8d4;bottom:-130px;right:-130px;animation:drift 18s ease-in-out infinite alternate-reverse}
+@keyframes drift{to{transform:translate(60px,70px)}}
+.page.active{animation:pin .35s ease}
+@keyframes pin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.amount,.big,.reward,.am,.stat b{font-variant-numeric:tabular-nums}
+.ni{border-radius:18px;transition:background .2s,color .2s}
+.ni.active{background:rgba(46,230,255,.10)}
+.right{display:flex;align-items:center;gap:4px}
+.float{position:fixed;pointer-events:none;color:var(--cyan);font-weight:800;font-size:20px;text-shadow:0 0 10px var(--cyan);animation:fl .9s ease-out forwards;z-index:40}
+@keyframes fl{to{transform:translateY(-70px);opacity:0}}
+.mini{display:flex;justify-content:center;gap:10px;margin:-4px 0 16px}
+.mini span{font-size:12px;color:var(--muted);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:99px;padding:4px 11px}
+.hello{color:var(--muted);font-size:14px;margin:-8px 6px 16px}
+.btn{letter-spacing:.3px}
+
+/* ===== jobs ===== */
+.fld textarea,.fld select{width:100%;padding:13px 14px;border-radius:14px;background:rgba(0,0,0,.45);border:1.2px solid rgba(180,92,255,.55);color:#fff;font-size:16px;outline:none;font-family:inherit;resize:none}
+.fld textarea:focus,.fld select:focus{border-color:var(--cyan);box-shadow:0 0 10px rgba(46,230,255,.4)}
+.fld select option{background:#0a0a16}
+.tabs{display:flex;gap:10px;margin-bottom:14px}
+.tabs span{flex:1;text-align:center;padding:11px;border-radius:14px;border:1px solid rgba(255,255,255,.12);color:var(--muted);font-weight:700;cursor:pointer}
+.tabs span.on{color:#fff;border-color:var(--cyan);box-shadow:0 0 12px rgba(46,230,255,.4);background:rgba(46,230,255,.08)}
+.cats{overflow-x:auto;margin:0 0 14px;padding-bottom:4px}
+.cats span{flex:none;padding:7px 14px}
+.chips span.on{background:rgba(46,230,255,.15);box-shadow:0 0 10px rgba(46,230,255,.4)}
+.job{padding:0;margin-bottom:16px;overflow:hidden;cursor:pointer}
+.jimg{width:100%;height:150px;object-fit:cover;display:block}
+.jimg.ph{display:grid;place-items:center;background:linear-gradient(135deg,rgba(180,92,255,.35),rgba(46,230,255,.25));color:#fff}
+.jb{padding:14px 16px 16px}
+.jt{font-size:18px;font-weight:700;margin:8px 0 6px}
+.jd{color:var(--muted);font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.job.open .jd{display:block}
+.jf{display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px}
+.cat{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1px;color:var(--purple);border:1px solid var(--purple);border-radius:99px;padding:3px 9px}
+.jst{float:right;font-size:11px;font-weight:800;letter-spacing:1px;border-radius:99px;padding:3px 9px;text-transform:uppercase}
+.jst.pending{color:#ffc857;border:1px solid #ffc857}.jst.approved{color:#5cffb0;border:1px solid #5cffb0}.jst.rejected{color:#ff7b8f;border:1px solid #ff7b8f}
+.rejbox{margin-top:10px;border:1px solid rgba(255,92,122,.5);background:rgba(255,92,122,.08);border-radius:12px;padding:10px 12px;font-size:14px;color:#ffb3c0}
+.sm{padding:9px 14px;border-radius:999px;border:1.3px solid var(--cyan);background:transparent;color:var(--cyan);font-weight:700;font-size:13px;white-space:nowrap}
+.sm.r{border-color:#ff5c7a;color:#ff8da0}
+.upl{border:1.5px dashed var(--cyan);border-radius:14px;padding:18px;text-align:center;color:var(--muted);font-size:14px;margin-bottom:12px;cursor:pointer}
+.fab{position:fixed;right:18px;bottom:calc(100px + env(safe-area-inset-bottom,0px));z-index:9;padding:13px 20px;border-radius:999px;border:1.5px solid var(--cyan);background:rgba(8,8,18,.94);color:#fff;font-weight:700;font-size:15px;box-shadow:0 0 18px rgba(46,230,255,.5)}
+.wide{grid-column:1/-1;flex-direction:row;min-height:84px;gap:16px}
+#rej-chips{flex-wrap:wrap}#rej-chips span{flex:none;padding:8px 12px}
+.jstats{display:flex;gap:8px;margin-top:12px}
+.jstats div{flex:1;text-align:center;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px 4px}
+.jstats b{display:block;font-size:15px}.jstats span{font-size:11px;color:var(--muted)}
+.fld input[readonly]{color:var(--cyan);font-weight:800;border-color:rgba(46,230,255,.5)}
+
+/* ===== eye-catching ===== */
+.brand{background:linear-gradient(90deg,#2ee6ff,#b45cff,#ffd34d,#2ee6ff);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;animation:shim 6s linear infinite}
+@keyframes shim{to{background-position:250% 0}}
+.amount{background:linear-gradient(180deg,#fff,#9ef3ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 0 14px rgba(46,230,255,.55))}
+.act{position:relative;overflow:hidden;animation:pop .55s both}
+.act::after{content:"";position:absolute;top:0;left:-70%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.14),transparent);transform:skewX(-20deg);animation:sweep 6s ease-in-out infinite}
+.grid .act:nth-child(2){animation-delay:.05s}.grid .act:nth-child(3){animation-delay:.1s}.grid .act:nth-child(4){animation-delay:.15s}.grid .act:nth-child(5){animation-delay:.2s}.grid .act:nth-child(6){animation-delay:.25s}.grid .act:nth-child(7){animation-delay:.3s}
+.grid .act:nth-child(2)::after{animation-delay:1s}.grid .act:nth-child(3)::after{animation-delay:2s}.grid .act:nth-child(4)::after{animation-delay:3s}.grid .act:nth-child(5)::after{animation-delay:4s}.grid .act:nth-child(6)::after{animation-delay:5s}
+@keyframes sweep{0%,60%{left:-70%}100%{left:130%}}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.94)}to{opacity:1;transform:none}}
+.grid .act:first-child{animation:pop .55s both,pulse 2.4s ease-in-out .7s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 18px rgba(46,230,255,.25),0 0 22px rgba(180,92,255,.22)}50%{box-shadow:0 0 32px rgba(46,230,255,.65),0 0 38px rgba(180,92,255,.5)}}
+.act svg{animation:flt 3.2s ease-in-out infinite}
+@keyframes flt{50%{transform:translateY(-4px)}}
+.title span{background:linear-gradient(90deg,var(--cyan),var(--purple));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.jw{position:relative}
+.jw::after{content:"";position:absolute;left:0;right:0;bottom:0;height:70px;background:linear-gradient(transparent,rgba(10,10,22,.92));pointer-events:none}
+.rchip{position:absolute;right:10px;top:10px;z-index:2;background:linear-gradient(135deg,#ffd34d,#ff9a2e);color:#1a1200;font-weight:800;border-radius:999px;padding:5px 12px;font-size:14px;box-shadow:0 0 16px rgba(255,211,77,.65)}
+.sm.up{position:relative;overflow:hidden;display:inline-block;background:linear-gradient(135deg,rgba(46,230,255,.2),rgba(180,92,255,.2));box-shadow:0 0 12px rgba(46,230,255,.45)}
+.sm.up input{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.hero{display:flex;align-items:center;gap:16px;cursor:pointer;margin-bottom:0}
+.hero .plus{width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:36px;font-weight:300;color:#fff;background:linear-gradient(135deg,var(--purple),var(--cyan));box-shadow:0 0 22px rgba(46,230,255,.6);flex:none}
+.hero b{font-size:19px}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div id="app">
+  <div class="top">
+    <div class="brand">SL Global
+      <svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 1.5l2.5 1.8 3.1-.1.9 3 2.5 1.8-1 2.9 1 2.9-2.5 1.8-.9 3-3.1-.1L12 22.5l-2.5-1.8-3.1.1-.9-3L3 16l1-2.9L3 10.2l2.5-1.8.9-3 3.1.1z" fill="#2aa7ff"/><path d="M8 12.2l2.8 2.8L16.2 9.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="right"><div class="x" id="top-admin" style="display:none;color:var(--cyan);filter:drop-shadow(0 0 6px rgba(46,230,255,.8))" onclick="go('admin')"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div><div class="x" onclick="closeApp()"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></div></div>
+  </div>
+
+  <div class="hello" id="hello"></div>
+
+  <!-- HOME -->
+  <section class="page active" id="home">
+    <div class="gb bal">
+      <div class="badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 3l1.9 5.6L17.5 10.5l-5.6 1.9L10 18l-1.9-5.6L2.5 10.5l5.6-1.9zM19 2l.8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8z"/></svg>PREMIUM</div>
+      <div class="lbl">Balance</div>
+      <div class="amount bal-val">$0.00</div>
+      <div class="mini"><span id="m-week"></span><span id="m-total"></span></div>
+      <div class="btns">
+        <button class="btn c" onclick="withdraw()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Withdraw</button>
+        <button class="btn p" onclick="openSheet('deposit')"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 4v8M2 8h8M14 15v6M11 18h6M19 9v4M17 11h4"/></svg>Deposit</button>
+      </div>
+    </div>
+
+    <div class="title"><span>ACTIONS</span></div>
+    <div class="grid">
+      <div class="gb act c" onclick="mine(event)"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 11.5L19 22M5 21l3-3M14.5 9.5L21 16"/><path d="M12 5c3.5-2 7-1 9 2M16 9c1-3 0-6-2-8"/><path d="M5 3.2h4.2l1.6 2L7.1 10 3.4 5.2z"/><path d="M3.4 5.2h7.4M7.1 10L5.8 3.4M7.1 10l1.3-6.6"/></svg>Mining</div>
+      <div class="gb act p" onclick="go('tasks')"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="2.5" width="17" height="19" rx="3"/><rect x="7" y="7" width="3" height="3" rx=".6"/><rect x="7" y="13.5" width="3" height="3" rx=".6"/><path d="M13 8.5h4.5M13 15h4.5"/></svg>Tasks</div>
+      <div class="gb act c" onclick="go('team')"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="3"/><path d="M6.5 19a5.5 5.5 0 0111 0z"/><circle cx="5" cy="9.5" r="2.2"/><circle cx="19" cy="9.5" r="2.2"/><path d="M1.5 17.5a3.6 3.6 0 013.5-3M22.5 17.5a3.6 3.6 0 00-3.5-3"/></svg>Team</div>
+      <div class="gb act p" onclick="go('wallet')"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2.5 2.5 0 012.5-2.5H17l1.5 2"/><path d="M3 8v9.5A2.5 2.5 0 005.5 20h13a2 2 0 002-2V9.5a2 2 0 00-2-2H5.5A2.5 2.5 0 013 5.5"/><rect x="14.5" y="11.5" width="6" height="4" rx="1.5"/><circle cx="17.3" cy="13.5" r=".5" fill="currentColor"/></svg>Wallet</div>
+      <div class="gb act c" onclick="go('challenge')"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3h11v6a5.5 5.5 0 01-11 0z"/><path d="M6.5 5H3.5v2a3.5 3.5 0 003.3 3.5M17.5 5h3v2a3.5 3.5 0 01-3.3 3.5M12 14.5V18M8 21h8M9.5 18h5"/><circle cx="12" cy="8.5" r="2.4"/><circle cx="12" cy="8.5" r=".6" fill="currentColor"/></svg>Challenge</div>
+      <div class="gb act p" onclick="go('leaderboard')"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1.8l1.4 2.8 3.1.4-2.3 2.1.6 3.1L12 8.7l-2.8 1.5.6-3.1L7.5 5l3.1-.4z"/><rect x="2.5" y="14" width="5" height="7"/><rect x="9.5" y="11.5" width="5" height="9.5"/><rect x="16.5" y="13" width="5" height="8"/></svg>Leaderboard</div>
+      <div class="gb act c wide" onclick="go('jobs')"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18M11 13v2h2v-2"/></svg><div style="text-align:left"><div>Post Job</div><div class="muted" style="font-size:13px;font-weight:400">Create tasks for others</div></div></div>
+    </div>
+
+    <div class="gb empty" onclick="go('tasks')" style="cursor:pointer">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 012 2v6M8 4H6a2 2 0 00-2 2v13a2 2 0 002 2h5"/><rect x="8" y="2" width="8" height="4" rx="1.2"/><path d="M8 11h6M8 15h2.5"/><circle cx="16" cy="17" r="3.2"/><path d="M18.4 19.4L21.5 22.5"/></svg>
+      <h3 id="hb-title">No tasks available right now</h3>
+      <p id="hb-text">Check back later or complete actions to earn rewards</p>
+    </div>
+  </section>
+
+  <!-- TASKS -->
+  <section class="page" id="tasks">
+    <h2 class="pt">Tasks</h2>
+    <div class="stats" id="task-stats"></div>
+    <div class="muted" style="margin:6px 4px 10px">QUICK TASKS</div>
+    <div id="task-list"></div>
+    <div class="muted" id="jt-title" style="margin:20px 4px 10px">JOB TASKS</div>
+    <div id="jobtask-list"></div>
+  </section>
+
+  <!-- WALLET -->
+  <section class="page" id="wallet">
+    <h2 class="pt">Wallet</h2>
+    <div class="gb pad">
+      <div class="muted" style="text-align:center">Available balance</div>
+      <div class="big bal-val">$0.00</div>
+      <div class="btns"><button class="btn c" onclick="withdraw()">Withdraw</button><button class="btn p" onclick="openSheet('deposit')">Deposit</button></div>
+    </div>
+    <div class="gb pad">
+      <div class="muted">Payment methods</div>
+      <div class="methods mrow" style="margin-bottom:0">
+        <div class="m"><svg viewBox="0 0 110 36" width="104" height="34"><use href="#logo-bkash"/></svg></div>
+        <div class="m"><svg viewBox="0 0 112 36" width="104" height="34"><use href="#logo-nagad"/></svg></div>
+      </div>
+    </div>
+    <div class="gb pad">
+      <div class="muted">Recent requests</div>
+      <div id="hist-list" style="margin-top:6px"></div>
+    </div>
+  </section>
+
+  <!-- LEADERBOARD -->
+  <section class="page" id="leaderboard">
+    <h2 class="pt"><span class="back" onclick="go('home')">&#8249;</span>Leaderboard</h2>
+    <div id="lb-claim"></div>
+    <div class="muted" style="margin:0 4px 8px">WEEKLY PRIZES</div>
+    <div class="stats" id="lb-prizes" style="gap:8px;margin-bottom:8px"></div>
+    <div class="mine-rank" id="lb-timer"></div>
+    <div class="podium" id="podium"></div>
+    <div class="mine-rank" id="lb-me"></div>
+    <div id="lb-list"></div>
+  </section>
+
+  <!-- CHALLENGE -->
+  <section class="page" id="challenge">
+    <h2 class="pt"><span class="back" onclick="go('home')">&#8249;</span>Daily challenges</h2>
+    <div id="ch-list"></div>
+  </section>
+
+  <!-- JOBS -->
+  <section class="page" id="jobs">
+    <h2 class="pt"><span class="back" onclick="go('home')">&#8249;</span>Post a job</h2>
+    <div class="gb bal hero" onclick="openJobForm()">
+      <div class="plus">+</div>
+      <div><b>Create a new job</b><div class="muted" style="margin-top:4px">Title, tasks, budget and an image</div></div>
+    </div>
+    <div class="muted" style="margin:6px 4px 10px">YOUR POSTS</div>
+    <div id="job-list"></div>
+  </section>
+
+  <!-- ADMIN -->
+  <section class="page" id="admin">
+    <h2 class="pt"><span class="back" onclick="go('profile')">&#8249;</span>Admin panel</h2>
+    <div class="gb pad" style="margin-bottom:16px"><div class="muted">Everything here is stored on this phone only. To manage all users, connect a backend.</div></div>
+    <div class="gb pad" id="ad-warn" style="display:none;margin-bottom:16px"></div>
+    <div class="stats" id="ad-stats"></div>
+    <div class="muted" style="margin:0 4px 8px">REQUESTS</div>
+    <div id="ad-req"></div>
+    <div class="muted" style="margin:16px 4px 8px" id="ad-jobs-title">JOB REVIEW</div>
+    <div id="ad-jobs"></div>
+    <div class="muted" style="margin:16px 4px 8px">SETTINGS</div>
+    <div class="gb pad">
+      <label class="fld"><small>Minimum withdrawal ($)</small><input id="a-min" type="number" inputmode="decimal"></label>
+      <label class="fld"><small>Referral bonus per friend ($)</small><input id="a-ref" type="number" inputmode="decimal"></label>
+      <label class="fld"><small>bKash deposit number</small><input id="a-bk" type="tel"></label>
+      <label class="fld"><small>Nagad deposit number</small><input id="a-ng" type="tel"></label>
+      <label class="fld"><small>Weekly leaderboard prizes, rank 1, 2, 3... ($, comma separated)</small><input id="a-prizes" type="text"></label>
+      <button class="btn c" style="width:100%" onclick="saveCfg()">Save settings</button>
+    </div>
+    <div class="muted" style="margin:16px 4px 8px">TASKS</div>
+    <div class="gb pad">
+      <div id="ad-tasks"></div>
+      <label class="fld" style="margin-top:12px"><small>New task name</small><input id="a-tname" type="text" maxlength="40"></label>
+      <label class="fld"><small>Reward ($)</small><input id="a-trew" type="number" inputmode="decimal"></label>
+      <button class="btn p" style="width:100%" onclick="adTaskAdd()">Add task</button>
+    </div>
+    <div class="muted" style="margin:16px 4px 8px">ADD / REMOVE BALANCE (TEST)</div>
+    <div class="gb pad">
+      <label class="fld"><small>Amount ($, use minus to remove)</small><input id="a-bal" type="number" inputmode="decimal"></label>
+      <button class="btn c" style="width:100%" onclick="adAddBal()">Apply</button>
+    </div>
+  </section>
+
+  <!-- TEAM -->
+  <section class="page" id="team">
+    <h2 class="pt">Team</h2>
+    <div class="gb pad">
+      <div class="muted">Your referral code</div>
+      <div class="code" id="ref-code"></div>
+      <div class="muted" style="margin-top:14px">Referral link</div>
+      <div class="link" id="ref-link"></div>
+      <div class="btns">
+        <button class="btn c" onclick="copyLink()">Copy link</button>
+        <button class="btn p" onclick="shareLink()">Share</button>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="gb stat"><b id="st-invited">0</b><span>Invited</span></div>
+      <div class="gb stat"><b id="st-earned">$0.00</b><span>Earned</span></div>
+      <div class="gb stat"><b id="st-bonus">$0.50</b><span>Per friend</span></div>
+    </div>
+    <div class="gb pad">
+      <div class="muted">How it works</div>
+      <ol class="steps"><li>Share your link with friends</li><li>They open the app from your link</li><li>You get a bonus for every friend who joins</li></ol>
+    </div>
+  </section>
+
+  <!-- PROFILE -->
+  <section class="page" id="profile">
+    <h2 class="pt">Profile</h2>
+    <div class="gb pad">
+      <div class="muted">Telegram username</div>
+      <div class="val" id="uname">-</div>
+      <div class="muted" style="margin-top:16px">Telegram ID</div>
+      <div class="val" style="font-size:17px" id="uid">-</div>
+      <div class="stline">
+        <div><b id="p-earned">$0.00</b><span class="muted">Earned</span></div>
+        <div><b id="p-mines">0</b><span class="muted">Mined today</span></div>
+        <div><b id="p-tasks">0</b><span class="muted">Tasks done</span></div>
+      </div>
+    </div>
+    <div class="gb pad">
+      <div class="muted">Settings</div>
+      <div class="set"><span>Vibration</span><div class="sw on" id="sw-hap" onclick="toggleHap()"><i></i></div></div>
+      <button class="btn c" id="admin-btn" style="display:none;width:100%;margin:8px 0 0" onclick="go('admin')">Admin panel</button>
+      <button class="btn p" style="width:100%;margin:12px 0" onclick="support()">Contact support</button>
+      <button class="btn" style="width:100%;border-color:#ff5c7a;color:#ff8da0" onclick="resetData()">Reset data</button>
+    </div>
+  </section>
+</div>
+
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="logo-bkash"><rect width="36" height="36" rx="9" fill="#e2136e"/><path d="M9 11l16-4-6 10 8 2-17 11 3-10-5-1z" fill="#fff"/><text x="43" y="26" font-family="Arial,sans-serif" font-size="22" font-weight="800" fill="#e2136e">bKash</text></g>
+  <g id="logo-nagad"><rect width="36" height="36" rx="18" fill="#f6921e"/><path d="M10 25V13l8 8V9M18 21l8-8v12" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><text x="43" y="26" font-family="Arial,sans-serif" font-size="22" font-weight="800" fill="#f6921e">nagad</text></g>
+</defs></svg>
+
+<div class="sheet-bg" id="sheet-bg" onclick="if(event.target===this)closeSheet()">
+  <div class="gb sheet">
+    <h3><b id="sheet-title">Withdraw</b><span onclick="closeSheet()">&times;</span></h3>
+    <div class="methods">
+      <div class="m bk sel" id="m-bkash" onclick="pick('bkash')"><svg viewBox="0 0 110 36" width="104" height="34"><use href="#logo-bkash"/></svg></div>
+      <div class="m ng" id="m-nagad" onclick="pick('nagad')"><svg viewBox="0 0 112 36" width="104" height="34"><use href="#logo-nagad"/></svg></div>
+    </div>
+    <div id="sheet-fields"></div>
+    <button class="btn c" style="width:100%;margin-top:6px" onclick="submitSheet()" id="sheet-btn">Submit</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="job-bg" onclick="if(event.target===this)closeJobForm()">
+  <div class="gb sheet">
+    <h3><b id="jf-title">Post a job</b><span onclick="closeJobForm()">&times;</span></h3>
+    <div style="height:14px"></div>
+    <label class="fld"><small>Job title</small><input id="j-title" maxlength="60" placeholder="e.g. Design a logo"></label>
+    <label class="fld"><small>Description</small><textarea id="j-desc" rows="4" maxlength="500" placeholder="Describe the work, deadline and what you need"></textarea></label>
+    <div style="display:flex;gap:12px">
+      <label class="fld" style="flex:1"><small>Category</small><select id="j-cat"></select></label>
+      <label class="fld" style="flex:1"><small>Total tasks</small><input id="j-tasks" type="number" inputmode="numeric" min="1" max="1000" placeholder="e.g. 10" oninput="calcTotal()"></label>
+    </div>
+    <div style="display:flex;gap:12px">
+      <label class="fld" style="flex:1"><small>Per task budget ($)</small><input id="j-per" type="number" inputmode="decimal" step="0.01" placeholder="e.g. 0.50" oninput="calcTotal()"></label>
+      <label class="fld" style="flex:1"><small>Total budget</small><input id="j-total" type="text" readonly value="$0.00"></label>
+    </div>
+    <label class="upl" style="position:relative;display:block">
+      <span id="j-prev" style="display:block">Tap to add an image (optional)</span>
+      <input type="file" id="j-file" accept="image/*" onchange="pickImg(this)" style="position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer">
+    </label>
+    <div class="muted" style="font-size:13px;margin-bottom:12px">An admin reviews every job before it goes live.</div>
+    <button class="btn c" style="width:100%" onclick="submitJob()">Submit for review</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="rej-bg" onclick="if(event.target===this)closeRej()">
+  <div class="gb sheet">
+    <h3><b>Reject job</b><span onclick="closeRej()">&times;</span></h3>
+    <div class="chips" id="rej-chips" style="margin:14px 0 10px"></div>
+    <label class="fld"><small>Reason (the user will see this)</small><textarea id="rej-text" rows="3" maxlength="200"></textarea></label>
+    <button class="btn" style="width:100%;border-color:#ff5c7a;color:#ff8da0" onclick="confirmRej()">Reject job</button>
+  </div>
+</div>
+
+<nav class="nav" id="nav">
+  <button class="ni active" data-p="home"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5L2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg>Home</button>
+  <button class="ni" data-p="tasks"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="3.5" height="3.5" rx=".8"/><rect x="3" y="10.3" width="3.5" height="3.5" rx=".8"/><rect x="3" y="16.5" width="3.5" height="3.5" rx=".8"/><path d="M10 6h11M10 12h11M10 18h11"/></svg>Tasks</button>
+  <button class="ni" data-p="wallet"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2.5 2.5 0 012.5-2.5H17l1.5 2"/><path d="M3 8v9.5A2.5 2.5 0 005.5 20h13a2 2 0 002-2V9.5a2 2 0 00-2-2H5.5A2.5 2.5 0 013 5.5"/><rect x="14.5" y="11.5" width="6" height="4" rx="1.5"/></svg>Wallet</button>
+  <button class="ni" data-p="team"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.6"/><path d="M2 20a7 7 0 0114 0z"/><circle cx="17.5" cy="9" r="2.6"/><path d="M17.5 13.5a5.5 5.5 0 015.5 6h-5.2a8 8 0 00-2.2-4.6 5.4 5.4 0 011.9-1.4z"/></svg>Team</button>
+  <button class="ni" data-p="profile"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9.5" r="3.5"/><path d="M5.5 19a7.5 7.5 0 0113 0"/></svg>Profile</button>
+</nav>
+
+<script>
+// ===== CONFIG: put your bot's username here (without @) =====
+// ===== AI scan (runs automatically, nothing is shown to the user) =====
+// Leave both blank for now. Later put your own server URL (and key if it needs one).
+var AI_SCAN_URL = "";   // e.g. "https://your-server.com/scan"
+var AI_SCAN_KEY = "";   // optional
+var BAD = ["porn", "nude", "casino", "gambling", "cvv", "carding", "scam", "hack account", "drugs", "weapon"];
+var ADMIN_IDS = [];   // put your Telegram ID here, e.g. [123456789]. Your ID is shown on the Profile page.
+var BOT_USERNAME = "YourBotUsername";
+var SUPPORT_USERNAME = "YourSupport";   // your support account (without @)
+var REFERRAL_BONUS = 0.50;              // $ per invited friend
+
+var tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  try { tg.disableVerticalSwipes(); } catch (e) {}
+  try { if (tg.requestFullscreen && !tg.isFullscreen) tg.requestFullscreen(); } catch (e) {}
+  try { tg.setHeaderColor("#03030a"); tg.setBackgroundColor("#03030a"); } catch (e) {}
+}
+var user = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+
+var TASKS = [
+  { id: 1, name: "Join our Telegram channel", reward: 0.25 },
+  { id: 2, name: "Invite one friend", reward: 0.50 },
+  { id: 3, name: "Daily check-in", reward: 0.10 }
+];
+var state = { balance: 0, done: [] };
+try {
+  var saved = JSON.parse(localStorage.getItem("sl_state"));
+  if (saved) state = saved;
+} catch (e) {}
+var _today = new Date().toDateString();
+if (state.day !== _today) { state.day = _today; state.mines = 0; state.claimed = []; state.tasksToday = 0; }
+function save() { try { localStorage.setItem("sl_state", JSON.stringify(state)); return true; } catch (e) { return false; } }
+
+function money(n) { return "$" + n.toFixed(2); }
+var shown = null, tweenTok = 0;
+function tweenBal() {
+  var to = state.balance, from = shown === null ? to : shown, t0 = performance.now(), tok = ++tweenTok;
+  function step(t) {
+    if (tok !== tweenTok) return;
+    var k = Math.min(1, (t - t0) / 500), v = from + (to - from) * (1 - Math.pow(1 - k, 3));
+    document.querySelectorAll(".bal-val").forEach(function (el) { el.textContent = money(v); });
+    shown = k < 1 ? v : to;
+    if (k < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+function render() {
+  renderExtra();
+  tweenBal();
+  var list = document.getElementById("task-list");
+  list.innerHTML = "";
+  TASKS.forEach(function (t) {
+    var done = state.done.indexOf(t.id) !== -1;
+    var d = document.createElement("div");
+    d.className = "gb task" + (done ? " done" : "");
+    d.innerHTML = "<div><b>" + esc(t.name) + "</b><span class='muted'>" + (done ? "Completed" : "Tap to complete") + "</span></div><div style='text-align:right'><div class='reward'>+" + money(t.reward) + "</div><div class='muted' style='font-size:11px'>per task</div></div>";
+    if (!done) d.onclick = function () { completeTask(t); };
+    list.appendChild(d);
+  });
+}
+
+function toast(msg) {
+  var t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(function () { t.classList.remove("show"); }, 1800);
+}
+function haptic() { if (state.haptics === false) return; try { tg.HapticFeedback.impactOccurred("light"); } catch (e) {} }
+function closeApp() { if (tg) tg.close(); else toast("Open inside Telegram"); }
+
+function r2(n) { return Math.round(n * 100) / 100; }
+function add(n) { state.balance = r2(state.balance + n); state.earned = r2((state.earned || 0) + n); state.weekEarned = r2((state.weekEarned || 0) + n); }
+function mine(e) {
+  if (e && e.clientX != null) {
+    var f = document.createElement("div"); f.className = "float"; f.textContent = "+$0.05";
+    f.style.left = (e.clientX - 24) + "px"; f.style.top = (e.clientY - 30) + "px";
+    document.body.appendChild(f); setTimeout(function () { f.remove(); }, 900);
+  }
+  add(0.05);
+  state.mines = (state.mines || 0) + 1;
+  save(); render(); haptic();
+  toast("+$0.05 mined");
+}
+function completeTask(t) {
+  if (state.done.indexOf(t.id) !== -1) return;
+  state.done.push(t.id);
+  state.tasksToday = (state.tasksToday || 0) + 1;
+  add(t.reward);
+  save(); render(); haptic();
+  toast("Task complete: +" + money(t.reward));
+}
+// ===== bKash / Nagad =====
+// Put your own receiving numbers here (used on the Deposit screen)
+var DEPOSIT_NUMBER = { bkash: "01XXXXXXXXX", nagad: "01XXXXXXXXX" };
+var MIN_WITHDRAW = 1;
+var sheet = { mode: "withdraw", method: "bkash" };
+
+function withdraw() { openSheet("withdraw"); }
+function openSheet(mode) {
+  if (mode === "withdraw" && state.balance <= 0) { toast("Your balance is $0.00"); return; }
+  sheet.mode = mode;
+  document.getElementById("sheet-title").textContent = mode === "withdraw" ? "Withdraw" : "Deposit";
+  document.getElementById("sheet-btn").textContent = mode === "withdraw" ? "Request withdrawal" : "Submit deposit";
+  pick(sheet.method);
+  document.getElementById("sheet-bg").classList.add("show");
+}
+function closeSheet() { document.getElementById("sheet-bg").classList.remove("show"); }
+function pick(m) {
+  sheet.method = m;
+  document.getElementById("m-bkash").className = "m bk" + (m === "bkash" ? " sel" : "");
+  document.getElementById("m-nagad").className = "m ng" + (m === "nagad" ? " sel" : "");
+  var name = m === "bkash" ? "bKash" : "Nagad";
+  var h = "";
+  if (sheet.mode === "deposit") {
+    h += "<div class='sendto'>Send money to this " + name + " number<b>" + DEPOSIT_NUMBER[m] + "</b></div>";
+    h += "<label class='fld'><small>Your " + name + " number</small><input id='f-num' type='tel' inputmode='numeric' maxlength='11' placeholder='01XXXXXXXXX'></label>";
+    h += "<label class='fld'><small>Amount ($)</small><input id='f-amt' type='number' inputmode='decimal' min='0' placeholder='0.00'></label>";
+    h += "<label class='fld'><small>Transaction ID</small><input id='f-trx' type='text' maxlength='20' placeholder='e.g. 8N7A6D5E4C'></label>";
+  } else {
+    h += "<label class='fld'><small>" + name + " number to receive money</small><input id='f-num' type='tel' inputmode='numeric' maxlength='11' placeholder='01XXXXXXXXX'></label>";
+    h += "<label class='fld'><small>Amount ($) - available " + money(state.balance) + "</small><input id='f-amt' type='number' inputmode='decimal' min='0' placeholder='0.00'></label>";
+  }
+  document.getElementById("sheet-fields").innerHTML = h;
+  var sv = (state.numbers || {})[m];
+  if (sv) document.getElementById("f-num").value = sv;
+  if (sheet.mode === "withdraw") document.getElementById("f-amt").parentNode.insertAdjacentHTML("afterend", "<div class='chips'><span onclick=\"setAmt('min')\">Min</span><span onclick=\"setAmt('half')\">Half</span><span onclick=\"setAmt('max')\">Max</span></div>");
+}
+function setAmt(k) {
+  var v = k === "min" ? MIN_WITHDRAW : k === "half" ? state.balance / 2 : state.balance;
+  document.getElementById("f-amt").value = Math.max(0, Math.floor(v * 100) / 100).toFixed(2);
+}
+function submitSheet() {
+  var num = document.getElementById("f-num").value.trim();
+  var amt = Math.round(parseFloat(document.getElementById("f-amt").value) * 100) / 100;
+  if (!/^01[3-9][0-9]{8}$/.test(num)) { toast("Enter a valid 11-digit number"); return; }
+  if (!(amt > 0)) { toast("Enter an amount"); return; }
+  state.numbers = state.numbers || {}; state.numbers[sheet.method] = num;
+  var req = { type: sheet.mode, method: sheet.method, number: num, amount: amt, time: Date.now(), status: "pending" };
+  if (sheet.mode === "withdraw") {
+    if (amt < MIN_WITHDRAW) { toast("Minimum withdrawal is " + money(MIN_WITHDRAW)); return; }
+    if (amt > state.balance) { toast("Not enough balance"); return; }
+    state.balance = Math.round((state.balance - amt) * 100) / 100;
+  } else {
+    var trx = document.getElementById("f-trx").value.trim();
+    if (trx.length < 6) { toast("Enter the transaction ID"); return; }
+    req.trx = trx;
+  }
+  state.requests = state.requests || [];
+  state.requests.push(req);
+  save(); render(); closeSheet(); haptic();
+  toast(sheet.mode === "withdraw" ? "Withdrawal request sent" : "Deposit submitted for review");
+}
+
+var refLink = "https://t.me/" + BOT_USERNAME + "?start=" + (user ? user.id : "ref");
+document.getElementById("ref-link").textContent = refLink;
+var refCode = "SL" + (user ? user.id : "DEMO");
+document.getElementById("ref-code").textContent = refCode;
+function shareLink() {
+  var u = "https://t.me/share/url?url=" + encodeURIComponent(refLink) + "&text=" + encodeURIComponent("Join SL Global and earn rewards! Use my link:");
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, "_blank");
+}
+function support() {
+  var u = "https://t.me/" + SUPPORT_USERNAME;
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, "_blank");
+}
+function toggleHap() { state.haptics = (state.haptics === false); save(); render(); }
+function resetData() {
+  if (!confirm("Reset all balance and progress?")) return;
+  state = { balance: 0, done: [], earned: 0, mines: 0, claimed: [], tasksToday: 0, day: _today, requests: [], numbers: {} };
+  save(); render(); toast("Data reset");
+}
+
+// ===== Leaderboard, challenges, history =====
+var NAVMAP = { leaderboard: "home", challenge: "home", admin: "profile", jobs: "home" };
+
+// ===== Jobs =====
+var JCATS = ["Design", "Writing", "Video", "Social", "Other"];
+var REJ_REASONS = ["Description is unclear", "Inappropriate or banned content", "Image is low quality", "Duplicate job", "Budget is too low"];
+var MAX_PENDING = 3, jobTabSel = "browse", jobCat = "All", jobForm = { id: null, img: "" }, rejId = null;
+var DEMO_JOBS = [
+  { id: "d1", title: "Subscribe to a YouTube channel", desc: "Open the link we give you, subscribe, then upload a screenshot as proof.", tasks: 50, per: 0.10, budget: 5, cat: "Video", owner: "SL Team", uname: SUPPORT_USERNAME, status: "approved", time: Date.now() - 864e5, img: "" },
+  { id: "d2", title: "Follow our Instagram page", desc: "Follow the page and upload a screenshot that shows you are following.", tasks: 30, per: 0.15, budget: 4.5, cat: "Social", owner: "SL Team", uname: SUPPORT_USERNAME, status: "approved", time: Date.now() - 2 * 864e5, img: "" }
+];
+var BRIEF = "<svg width='40' height='40' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='7' width='18' height='13' rx='2'/><path d='M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18'/></svg>";
+function myId() { return user ? user.id : 0; }
+function allJobs() { return DEMO_JOBS.concat(state.jobs || []); }
+function jobTab(t) { jobTabSel = t; renderJobs(); }
+function setCat(c) { jobCat = c; renderJobs(); }
+function contactJob(u) {
+  var url = "https://t.me/" + u;
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank");
+}
+function doneOf(j) { return j.done || (state.jd || {})[j.id] || 0; }
+function jobHTML(j, mode) {
+  var jn = j.tasks || 1, jp = j.per != null ? j.per : (j.budget || 0), jtot = j.budget || r2(jn * jp), dn = doneOf(j), left = Math.max(0, jn - dn);
+  var img = j.img ? "<img class='jimg' src='" + j.img + "'>" : "<div class='jimg ph'>" + BRIEF + "</div>";
+  var chip = mode === "task" ? "<div class='rchip'>+" + money(jp) + "</div>" : "";
+  var h = "<div class='gb job' onclick=\"this.classList.toggle('open')\"><div class='jw'>" + img + chip + "</div><div class='jb'>";
+  if (mode === "mine" || mode === "admin") h += "<span class='jst " + j.status + "'>" + j.status + "</span>";
+  h += "<span class='cat'>" + esc(j.cat) + "</span><div class='jt'>" + esc(j.title) + "</div><div class='jd'>" + esc(j.desc) + "</div>";
+  if (j.status === "rejected" && j.reason) h += "<div class='rejbox'><b>Rejected:</b> " + esc(j.reason) + "</div>";
+  h += "<div class='jstats'><div><b>" + (mode === "task" ? left : jn) + "</b><span>" + (mode === "task" ? "Left" : "Tasks") + "</span></div><div><b>" + money(jp) + "</b><span>Per task</span></div><div><b class='reward'>" + money(jtot) + "</b><span>Total budget</span></div></div>";
+  if (mode !== "admin" && j.status === "approved") h += "<div class='bar'><i style='width:" + Math.min(100, dn / jn * 100) + "%'></i></div><div class='muted' style='font-size:12px;margin-top:6px'>" + dn + "/" + jn + " tasks done</div>";
+  h += "<div class='jf'><div class='muted' style='font-size:12px'>by " + esc(j.owner) + "</div><div style='display:flex;gap:8px'>";
+  if (mode === "mine") {
+    if (j.status === "rejected") h += "<button class='sm' onclick=\"event.stopPropagation();openJobForm('" + j.id + "')\">Edit</button>";
+    h += "<button class='sm r' onclick=\"event.stopPropagation();delJob('" + j.id + "')\">Delete</button>";
+  }
+  if (mode === "admin") {
+    if (j.status === "pending") h += "<button class='sm' onclick=\"event.stopPropagation();adJobApprove('" + j.id + "')\">Approve</button><button class='sm r' onclick=\"event.stopPropagation();adJobReject('" + j.id + "')\">Reject</button>";
+    if (j.status === "approved") h += "<button class='sm r' onclick=\"event.stopPropagation();adJobReject('" + j.id + "')\">Remove</button>";
+  }
+  if (mode === "task") {
+    var sent = (state.subs || []).some(function (x) { return x.jobId === j.id; });
+    if (j.ownerId !== undefined && j.ownerId === myId()) h += "<span class='muted'>Your job</span>";
+    else if (sent) h += "<span class='ok'>Done</span>";
+    else if (left <= 0) h += "<span class='muted'>Full</span>";
+    else h += "<label class='sm up' onclick='event.stopPropagation()'>Upload proof<input type='file' accept='image/*' onchange=\"taskProof('" + j.id + "',this)\"></label>";
+  }
+  return h + "</div></div></div></div>";
+}
+function renderJobs() {
+  var el = document.getElementById("job-list"); if (!el) return;
+  var mine = (state.jobs || []).filter(function (j) { return j.ownerId === myId(); }).sort(function (a, b) { return b.time - a.time; });
+  var h = ""; mine.forEach(function (j) { h += jobHTML(j, "mine"); });
+  h = h || "<div class='gb pad muted' style='text-align:center'>No posts yet. Tap the button above to create your first job.</div>";
+  if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
+  var tl = document.getElementById("jobtask-list"); if (!tl) return;
+  var jobs = allJobs().filter(function (j) { return j.status === "approved"; }).sort(function (a, b) { return b.time - a.time; });
+  var th = ""; jobs.forEach(function (j) { th += jobHTML(j, "task"); });
+  th = th || "<div class='gb pad muted' style='text-align:center'>No job tasks yet</div>";
+  if (tl.dataset.h !== th) { tl.innerHTML = th; tl.dataset.h = th; }
+  setT("jt-title", "JOB TASKS (" + jobs.length + ")");
+}
+// ----- image helpers + automatic scan (invisible to the user) -----
+function imgFromFile(f, max, q) {
+  return new Promise(function (res, rej) {
+    function draw(im, done) {
+      try {
+        var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, max / Math.max(w, h)), c = document.createElement("canvas"), x;
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+        res(c.toDataURL("image/jpeg", q));
+      } catch (e) { rej(e); }
+      if (done) done();
+    }
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onload = function () { draw(im, function () { URL.revokeObjectURL(url); }); };
+    im.onerror = function () {
+      URL.revokeObjectURL(url);
+      var rd = new FileReader();
+      rd.onload = function () { var i2 = new Image(); i2.onload = function () { draw(i2); }; i2.onerror = function () { rej(new Error("Could not read this image. Try a JPG or PNG.")); }; i2.src = rd.result; };
+      rd.onerror = function () { rej(new Error("Could not read this image.")); };
+      rd.readAsDataURL(f);
+    };
+    im.src = url;
+  });
+}
+function hamming(a, b) { var d = 0, n = Math.min(a.length, b.length); for (var i = 0; i < n; i++) if (a.charAt(i) !== b.charAt(i)) d++; return d; }
+function localScan(src) {
+  return new Promise(function (res, rej) {
+    var im = new Image();
+    im.onload = function () {
+      var w = im.naturalWidth, h = im.naturalHeight, c = document.createElement("canvas"), x, d, g = [], sum = 0, i, v, mean, sd = 0;
+      c.width = c.height = 16; x = c.getContext("2d"); x.drawImage(im, 0, 0, 16, 16);
+      d = x.getImageData(0, 0, 16, 16).data;
+      for (i = 0; i < d.length; i += 4) { v = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; g.push(v); sum += v; }
+      mean = sum / g.length; g.forEach(function (t) { sd += (t - mean) * (t - mean); }); sd = Math.sqrt(sd / g.length);
+      var r = { ok: true, reason: "", hash: g.map(function (t) { return t > mean ? "1" : "0"; }).join("") };
+      if (Math.min(w, h) < 120) { r.ok = false; r.reason = "Image is too small"; }
+      else if (mean < 18) { r.ok = false; r.reason = "Image is too dark"; }
+      else if (sd < 6) { r.ok = false; r.reason = "Image looks blank"; }
+      res(r);
+    };
+    im.onerror = function () { rej(new Error("bad image")); };
+    im.src = src;
+  });
+}
+function aiCheck(kind, src, meta) {
+  meta = meta || {};
+  var text = ((meta.title || "") + " " + (meta.desc || "")).toLowerCase();
+  for (var i = 0; i < BAD.length; i++) if (text.indexOf(BAD[i]) !== -1) return Promise.resolve({ ok: false, reason: "This content is not allowed" });
+  var local = src ? localScan(src) : Promise.resolve({ ok: true, hash: "" });
+  return local.then(function (loc) {
+    if (!loc.ok || !AI_SCAN_URL) return loc;
+    var hd = { "Content-Type": "application/json" }; if (AI_SCAN_KEY) hd.Authorization = "Bearer " + AI_SCAN_KEY;
+    return fetch(AI_SCAN_URL, { method: "POST", headers: hd, body: JSON.stringify({ kind: kind, image: src, title: meta.title || "", description: meta.desc || "", job_id: meta.jobId || "" }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { return { ok: j.ok !== false, reason: j.reason || "", hash: loc.hash }; })
+      .catch(function () { return loc; });
+  }).catch(function () { return { ok: true, hash: "" }; });
+}
+var proofBusy = false;
+function taskProof(id, inp) {
+  var f = inp.files && inp.files[0]; if (!f || proofBusy) return;
+  var j = allJobs().filter(function (x) { return x.id === id; })[0]; if (!j) return;
+  var jp = j.per != null ? j.per : (j.budget || 0);
+  function stop(m) { toast(m); try { inp.value = ""; } catch (e) {} }
+  if (j.ownerId !== undefined && j.ownerId === myId()) { stop("You can't do your own job"); return; }
+  if ((state.subs || []).some(function (x) { return x.jobId === id; })) { stop("You already did this task"); return; }
+  if ((j.tasks || 1) - doneOf(j) <= 0) { stop("No slots left"); return; }
+  proofBusy = true; toast("Submitting...");
+  imgFromFile(f, 640, 0.6).then(function (src) {
+    return aiCheck("task", src, { title: j.title, jobId: id }).then(function (r) {
+      if (!r.ok) throw new Error(r.reason || "Proof not accepted");
+      if (r.hash && (state.subs || []).some(function (x) { return x.hash && hamming(x.hash, r.hash) <= 8; })) throw new Error("This image was already used");
+      return r;
+    });
+  }).then(function (r) {
+    state.subs = state.subs || [];
+    state.subs.push({ id: Date.now().toString(36), jobId: id, hash: r.hash || "", time: Date.now() });
+    if (j.ownerId !== undefined) j.done = (j.done || 0) + 1; else { state.jd = state.jd || {}; state.jd[id] = (state.jd[id] || 0) + 1; }
+    add(jp); save(); render(); haptic();
+    toast("Task done! +" + money(jp));
+  }).catch(function (e) { toast((e && e.message) || "Could not submit. Try again."); })
+    .then(function () { proofBusy = false; try { inp.value = ""; } catch (e) {} });
+}
+function calcTotal() {
+  var n = parseInt(document.getElementById("j-tasks").value, 10) || 0, p = parseFloat(document.getElementById("j-per").value) || 0;
+  document.getElementById("j-total").value = money(r2(n * p));
+}
+function openJobForm(id) {
+  var j = id ? (state.jobs || []).filter(function (x) { return x.id === id; })[0] : null;
+  jobForm = { id: j ? j.id : null, img: j ? j.img : "" };
+  document.getElementById("jf-title").textContent = j ? "Edit job" : "Post a job";
+  var sel = document.getElementById("j-cat"); sel.innerHTML = JCATS.map(function (c) { return "<option>" + c + "</option>"; }).join("");
+  document.getElementById("j-title").value = j ? j.title : "";
+  document.getElementById("j-desc").value = j ? j.desc : "";
+  document.getElementById("j-tasks").value = j ? (j.tasks || 1) : "";
+  document.getElementById("j-per").value = j ? (j.per != null ? j.per : j.budget) : "";
+  calcTotal();
+  sel.value = j ? j.cat : JCATS[0];
+  showPrev();
+  document.getElementById("job-bg").classList.add("show");
+}
+function closeJobForm() { document.getElementById("job-bg").classList.remove("show"); }
+function showPrev() {
+  document.getElementById("j-prev").innerHTML = jobForm.img ? "<img src='" + jobForm.img + "' style='width:100%;border-radius:12px;display:block'>" : "Tap to add an image (optional)";
+}
+function pickImg(inp) {
+  var f = inp.files && inp.files[0]; if (!f) return;
+  toast("Processing image...");
+  function fromImg(im) {
+    try {
+      var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+      var k = Math.min(1, 720 / Math.max(w, h)), c = document.createElement("canvas"), x;
+      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(im, 0, 0, c.width, c.height);
+      jobForm.img = c.toDataURL("image/jpeg", 0.72); showPrev(); toast("Image added");
+    } catch (e) { toast("Could not use this image. Try a JPG or PNG."); }
+    try { inp.value = ""; } catch (e) {}
+  }
+  function viaReader() {
+    var rd = new FileReader();
+    rd.onload = function () {
+      var im = new Image();
+      im.onload = function () { fromImg(im); };
+      im.onerror = function () { toast("Could not read this image. Try a JPG or PNG."); };
+      im.src = rd.result;
+    };
+    rd.onerror = function () { toast("Could not read this file. Try another image."); };
+    rd.readAsDataURL(f);
+  }
+  var url = URL.createObjectURL(f), im2 = new Image();
+  im2.onload = function () { fromImg(im2); URL.revokeObjectURL(url); };
+  im2.onerror = function () { URL.revokeObjectURL(url); viaReader(); };
+  im2.src = url;
+}
+function submitJob() {
+  var t = document.getElementById("j-title").value.trim(), d = document.getElementById("j-desc").value.trim();
+  var nt = parseInt(document.getElementById("j-tasks").value, 10), per = parseFloat(document.getElementById("j-per").value), cat = document.getElementById("j-cat").value;
+  if (t.length < 5) { toast("Title is too short"); return; }
+  if (d.length < 20) { toast("Write a longer description (20+ letters)"); return; }
+  if (!(nt >= 1 && nt <= 1000)) { toast("Total tasks must be 1 to 1000"); return; }
+  if (!(per >= 0.01)) { toast("Enter the per task budget"); return; }
+  var mineP = (state.jobs || []).filter(function (x) { return x.ownerId === myId() && x.status === "pending" && x.id !== jobForm.id; }).length;
+  if (mineP >= MAX_PENDING) { toast("You already have " + MAX_PENDING + " jobs waiting for review"); return; }
+  aiCheck("job", jobForm.img, { title: t, desc: d }).then(function (r) {
+    if (!r.ok) { toast("Not accepted: " + (r.reason || "please change it")); return; }
+    commitJob(t, d, cat, nt, per);
+  });
+}
+function commitJob(t, d, cat, nt, per) {
+  var snap = JSON.stringify(state.jobs || []);
+  state.jobs = state.jobs || [];
+  if (jobForm.id) {
+    var j = state.jobs.filter(function (x) { return x.id === jobForm.id; })[0];
+    j.title = t; j.desc = d; j.cat = cat; j.tasks = nt; j.per = per; j.budget = r2(nt * per); j.img = jobForm.img; j.status = "pending"; j.reason = ""; j.time = Date.now();
+  } else {
+    state.jobs.push({ id: Date.now().toString(36), title: t, desc: d, cat: cat, tasks: nt, per: per, budget: r2(nt * per), img: jobForm.img, owner: myName(), ownerId: myId(), uname: (user && user.username && /^[A-Za-z0-9_]+$/.test(user.username)) ? user.username : "", time: Date.now(), status: "pending", reason: "" });
+  }
+  if (!save()) { state.jobs = JSON.parse(snap); toast("Storage is full. Try a smaller image."); return; }
+  closeJobForm(); jobTabSel = "mine"; render(); haptic(); toast("Sent for review");
+}
+function delJob(id) {
+  if (!confirm("Delete this job?")) return;
+  state.jobs = (state.jobs || []).filter(function (x) { return x.id !== id; }); save(); render();
+}
+// ----- admin: job review -----
+function adJobApprove(id) {
+  var j = (state.jobs || []).filter(function (x) { return x.id === id; })[0]; if (!j) return;
+  j.status = "approved"; j.reason = ""; save(); render(); toast("Job approved");
+}
+function adJobReject(id) {
+  rejId = id; document.getElementById("rej-text").value = "";
+  document.getElementById("rej-chips").innerHTML = REJ_REASONS.map(function (r, i) { return "<span onclick='setRej(" + i + ")'>" + r + "</span>"; }).join("");
+  document.getElementById("rej-bg").classList.add("show");
+}
+function setRej(i) { document.getElementById("rej-text").value = REJ_REASONS[i]; }
+function closeRej() { document.getElementById("rej-bg").classList.remove("show"); }
+function confirmRej() {
+  var r = document.getElementById("rej-text").value.trim();
+  if (r.length < 5) { toast("Write a reason"); return; }
+  var j = (state.jobs || []).filter(function (x) { return x.id === rejId; })[0]; if (!j) return;
+  j.status = "rejected"; j.reason = r; save(); closeRej(); render(); toast("Job rejected");
+}
+function adminSetup() { return ADMIN_IDS.length === 0; }
+function isAdmin() { return adminSetup() || !!(user && ADMIN_IDS.indexOf(user.id) !== -1); }
+function applyCfg() {
+  var c = state.cfg || {};
+  if (c.min != null) MIN_WITHDRAW = c.min;
+  if (c.ref != null) REFERRAL_BONUS = c.ref;
+  if (c.bk) DEPOSIT_NUMBER.bkash = c.bk;
+  if (c.ng) DEPOSIT_NUMBER.nagad = c.ng;
+  if (c.prizes) PRIZES = c.prizes;
+  if (c.tasks) TASKS = c.tasks;
+}
+function board() {
+  var a = DEMO.map(function (d) { return { n: d[0], a: d[1] }; });
+  a.push({ n: myName(), a: state.weekEarned || 0, me: 1 });
+  a.sort(function (x, y) { return y.a - x.a; });
+  return a;
+}
+function weekIdx(ms) { return Math.floor((ms / 864e5 + 3) / 7); }   // weeks start Monday 00:00 UTC
+function rollWeek() {
+  var w = weekIdx(Date.now());
+  if (state.week === undefined) { state.week = w; state.weekEarned = state.weekEarned || 0; save(); return; }
+  if (state.week !== w) {
+    var rk = 1; board().forEach(function (u, i) { if (u.me) rk = i + 1; });
+    var pz = PRIZES[rk - 1] || 0;
+    if (pz > 0 && (state.weekEarned || 0) > 0) state.prizePending = r2((state.prizePending || 0) + pz);
+    state.week = w; state.weekEarned = 0; save();
+  }
+}
+function claimPrize() {
+  var v = state.prizePending || 0; if (v <= 0) return;
+  state.balance = r2(state.balance + v); state.prizePending = 0; save(); render(); haptic();
+  toast("Weekly prize: +" + money(v));
+}
+// ----- admin -----
+function fillCfg() {
+  var w = document.getElementById("ad-warn");
+  w.style.display = adminSetup() ? "block" : "none";
+  w.innerHTML = "<b class='bad'>Setup mode</b><div class='muted' style='margin-top:6px'>Anyone can open this panel until you put your Telegram ID in ADMIN_IDS. Your ID: <b style='color:#fff'>" + (user ? user.id : "open inside Telegram to see it") + "</b></div>";
+  document.getElementById("a-min").value = MIN_WITHDRAW;
+  document.getElementById("a-ref").value = REFERRAL_BONUS;
+  document.getElementById("a-bk").value = DEPOSIT_NUMBER.bkash;
+  document.getElementById("a-ng").value = DEPOSIT_NUMBER.nagad;
+  document.getElementById("a-prizes").value = PRIZES.join(", ");
+}
+function saveCfg() {
+  var mn = parseFloat(document.getElementById("a-min").value), rf = parseFloat(document.getElementById("a-ref").value);
+  var pr = document.getElementById("a-prizes").value.split(",").map(function (x) { return parseFloat(x); }).filter(function (x) { return x > 0; });
+  if (!(mn >= 0) || !(rf >= 0)) { toast("Check the numbers"); return; }
+  state.cfg = state.cfg || {};
+  state.cfg.min = mn; state.cfg.ref = rf; state.cfg.prizes = pr;
+  state.cfg.bk = document.getElementById("a-bk").value.trim(); state.cfg.ng = document.getElementById("a-ng").value.trim();
+  applyCfg(); save(); render(); toast("Settings saved");
+}
+function adReq(t, ok) {
+  var r = (state.requests || []).filter(function (x) { return x.time === t; })[0];
+  if (!r || r.status !== "pending") return;
+  if (ok) { r.status = "approved"; if (r.type === "deposit") state.balance = r2(state.balance + r.amount); }
+  else { r.status = "rejected"; if (r.type === "withdraw") state.balance = r2(state.balance + r.amount); }
+  save(); render(); toast(ok ? "Approved" : "Rejected");
+}
+function adTaskAdd() {
+  var n = document.getElementById("a-tname").value.trim(), rw = parseFloat(document.getElementById("a-trew").value);
+  if (!n || !(rw > 0)) { toast("Enter name and reward"); return; }
+  var id = 1; TASKS.forEach(function (k) { if (k.id >= id) id = k.id + 1; });
+  TASKS.push({ id: id, name: n, reward: rw });
+  state.cfg = state.cfg || {}; state.cfg.tasks = TASKS;
+  document.getElementById("a-tname").value = ""; document.getElementById("a-trew").value = "";
+  save(); render(); toast("Task added");
+}
+function adTaskSet(id) {
+  var v = parseFloat(document.getElementById("tr-" + id).value);
+  if (!(v > 0)) { toast("Enter a reward"); return; }
+  TASKS.forEach(function (k) { if (k.id === id) k.reward = v; });
+  state.cfg = state.cfg || {}; state.cfg.tasks = TASKS;
+  document.getElementById("tr-" + id).blur(); save(); render(); toast("Reward saved");
+}
+function adTaskDel(id) {
+  TASKS = TASKS.filter(function (k) { return k.id !== id; });
+  state.cfg = state.cfg || {}; state.cfg.tasks = TASKS; save(); render();
+}
+function adAddBal() {
+  var v = parseFloat(document.getElementById("a-bal").value);
+  if (isNaN(v)) { toast("Enter an amount"); return; }
+  state.balance = Math.max(0, r2(state.balance + v)); document.getElementById("a-bal").value = "";
+  save(); render(); toast("Balance updated");
+}
+function renderAdmin() {
+  var rq = document.getElementById("ad-req"); if (!rq) return;
+  var pend = 0, paid = 0, dep = 0;
+  (state.requests || []).forEach(function (r) {
+    if (r.status === "pending") pend++;
+    if (r.status === "approved") { if (r.type === "withdraw") paid += r.amount; else dep += r.amount; }
+  });
+  document.getElementById("ad-stats").innerHTML =
+    "<div class='gb stat'><b>" + pend + "</b><span>Pending</span></div><div class='gb stat'><b>" + money(paid) + "</b><span>Paid out</span></div><div class='gb stat'><b>" + money(dep) + "</b><span>Deposits</span></div>";
+  var h = "";
+  (state.requests || []).slice(-20).reverse().forEach(function (r) {
+    var nm = (r.type === "withdraw" ? "Withdraw" : "Deposit") + " - " + (r.method === "bkash" ? "bKash" : "Nagad");
+    h += "<div class='gb pad' style='margin-bottom:12px'><div class='chb'><div><b>" + nm + "</b><div class='muted'>" + esc(r.number) + (r.trx ? " | " + esc(r.trx) : "") + "</div></div><div class='reward'>" + money(r.amount) + "</div></div>";
+    if (r.status === "pending") h += "<div class='btns' style='margin-top:12px'><button class='btn c' style='font-size:15px;padding:10px' onclick='adReq(" + r.time + ",1)'>Approve</button><button class='btn' style='font-size:15px;padding:10px;border-color:#ff5c7a;color:#ff8da0' onclick='adReq(" + r.time + ",0)'>Reject</button></div>";
+    else h += "<div class='" + (r.status === "approved" ? "ok" : "bad") + "' style='margin-top:8px;font-size:14px'>" + r.status + "</div>";
+    h += "</div>";
+  });
+  rq.innerHTML = h || "<div class='muted' style='padding:6px 4px'>No requests yet</div>";
+  var js = (state.jobs || []).slice().sort(function (a, b) { return (a.status === "pending" ? 0 : 1) - (b.status === "pending" ? 0 : 1) || b.time - a.time; });
+  var pj = js.filter(function (j) { return j.status === "pending"; }).length, jh = "";
+  js.forEach(function (j) { jh += jobHTML(j, "admin"); });
+  setT("ad-jobs-title", "JOB REVIEW (" + pj + " pending)");
+  document.getElementById("ad-jobs").innerHTML = jh || "<div class='muted' style='padding:6px 4px'>No jobs submitted yet</div>";
+  var t = "";
+  var tot = 0; TASKS.forEach(function (k) { tot += k.reward; });
+  t = "<div class='muted' style='margin-bottom:8px'>Total tasks: <b style='color:#fff'>" + TASKS.length + "</b> | Total reward: <b style='color:var(--cyan)'>" + money(tot) + "</b></div>";
+  TASKS.forEach(function (k) {
+    t += "<div class='hist' style='align-items:center;gap:8px'><span style='flex:1'>" + esc(k.name) + "</span><input id='tr-" + k.id + "' type='number' step='0.01' value='" + k.reward + "' style='width:78px;padding:7px 8px;border-radius:10px;background:rgba(0,0,0,.45);border:1px solid rgba(180,92,255,.55);color:#fff;font-size:14px'><span style='color:var(--cyan);cursor:pointer' onclick='adTaskSet(" + k.id + ")'>Save</span><span style='color:#ff8da0;cursor:pointer' onclick='adTaskDel(" + k.id + ")'>Delete</span></div>";
+  });
+  var fa = document.activeElement;
+  if (!(fa && fa.id && fa.id.indexOf("tr-") === 0)) document.getElementById("ad-tasks").innerHTML = t;
+}
+var DEMO = [["Rahim", 4.2], ["Sadia", 3.8], ["Tanvir", 3.1], ["Nusrat", 2.7], ["Imran", 2.2], ["Mitu", 1.8], ["Hasan", 1.4], ["Farzana", 0.9], ["Sajib", 0.6]];
+var PRIZES = [5, 3, 2, 1, 0.5];
+var CH = [
+  { id: "mine", name: "Mine 10 times", goal: 10, reward: 0.50, val: function () { return state.mines || 0; } },
+  { id: "tasks", name: "Complete 2 tasks", goal: 2, reward: 0.30, val: function () { return state.tasksToday || 0; } },
+  { id: "invite", name: "Invite 1 friend", goal: 1, reward: 1.00, val: function () { return state.invited || 0; } }
+];
+function esc(x) { return String(x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function setT(id, v) { var e = document.getElementById(id); if (e) e.textContent = v; }
+function myName() { return user ? (user.username ? "@" + user.username : user.first_name) : "You"; }
+function claimCh(id) {
+  var c = CH.filter(function (x) { return x.id === id; })[0];
+  state.claimed = state.claimed || [];
+  if (!c || state.claimed.indexOf(id) !== -1 || c.val() < c.goal) return;
+  state.claimed.push(id); add(c.reward); save(); render(); haptic();
+  toast("Challenge reward: +" + money(c.reward));
+}
+function renderExtra() {
+  var inv = state.invited || 0;
+  setT("hello", user ? "Welcome back, " + myName() : "Welcome back");
+  setT("m-week", "This week +" + money(state.weekEarned || 0)); setT("m-total", "Total " + money(state.earned || 0));
+  setT("st-invited", inv); setT("st-earned", money(inv * REFERRAL_BONUS)); setT("st-bonus", money(REFERRAL_BONUS));
+  setT("p-earned", money(state.earned || 0)); setT("p-mines", state.mines || 0); setT("p-tasks", state.done.length);
+  var tl = TASKS.length, tdone = 0, tsum = 0, rem = [], mn = 0, mx = 0, remSum = 0;
+  TASKS.forEach(function (k) { tsum += k.reward; if (state.done.indexOf(k.id) !== -1) tdone++; else { rem.push(k); remSum += k.reward; } });
+  var ts = document.getElementById("task-stats");
+  if (ts) ts.innerHTML = "<div class='gb stat'><b>" + tl + "</b><span>Total tasks</span></div><div class='gb stat'><b>" + tdone + "/" + tl + "</b><span>Completed</span></div><div class='gb stat'><b>" + money(tsum) + "</b><span>Total reward</span></div>";
+  if (rem.length) { var rs = rem.map(function (k) { return k.reward; }); mn = Math.min.apply(null, rs); mx = Math.max.apply(null, rs); }
+  setT("hb-title", rem.length ? rem.length + " task" + (rem.length > 1 ? "s" : "") + " available" : "No tasks available right now");
+  setT("hb-text", rem.length ? "Earn " + (mn === mx ? money(mn) : money(mn) + " - " + money(mx)) + " per task. Total " + money(remSum) + " to earn. Tap to start." : "Check back later or complete actions to earn rewards");
+  var sw = document.getElementById("sw-hap"); if (sw) sw.className = "sw" + (state.haptics === false ? "" : " on");
+
+  var all = board();
+  var cols = ["#ffd34d", "#cfd8e8", "#ff9a5c"], med = ["\uD83E\uDD47", "\uD83E\uDD48", "\uD83E\uDD49"], ph = "";
+  [1, 0, 2].forEach(function (i) {
+    var u = all[i];
+    ph += "<div class='gb pod p" + (i + 1) + "' style='box-shadow:0 0 18px " + cols[i] + "77'><div class='medal'>" + med[i] + "</div><div class='av' style='border-color:" + cols[i] + ";color:" + cols[i] + "'>" + esc(u.n.replace("@", "").charAt(0).toUpperCase()) + "</div><div class='nm'>" + esc(u.n) + "</div><div class='am'>" + money(u.a) + "</div>" + (PRIZES[i] ? "<div class='muted' style='font-size:12px'>Prize " + money(PRIZES[i]) + "</div>" : "") + "</div>";
+  });
+  var pd = document.getElementById("podium"); if (pd) pd.innerHTML = ph;
+  var lh = "";
+  all.slice(3).forEach(function (u, k) {
+    lh += "<div class='gb lrow" + (u.me ? " me" : "") + "'><div class='rk'>" + (k + 4) + "</div><div class='nm'>" + esc(u.n) + (u.me ? " (you)" : "") + "</div><div class='reward'>" + money(u.a) + (PRIZES[k + 3] ? " <span class='muted'>(prize " + money(PRIZES[k + 3]) + ")</span>" : "") + "</div></div>";
+  });
+  var ll = document.getElementById("lb-list"); if (ll) ll.innerHTML = lh;
+  var rank = 1; all.forEach(function (u, i) { if (u.me) rank = i + 1; });
+  setT("lb-me", "Your rank: #" + rank + "  |  This week " + money(state.weekEarned || 0));
+
+  var pz = ""; PRIZES.forEach(function (v, i) { pz += "<div class='gb stat' style='padding:10px 2px'><span>#" + (i + 1) + "</span><b style='font-size:15px;color:var(--cyan)'>" + money(v) + "</b></div>"; });
+  var pe = document.getElementById("lb-prizes"); if (pe) pe.innerHTML = pz;
+  var left = (((weekIdx(Date.now()) + 1) * 7 - 3) * 864e5) - Date.now(), dd = Math.floor(left / 864e5), hh2 = Math.floor(left % 864e5 / 36e5), mm = Math.floor(left % 36e5 / 6e4);
+  setT("lb-timer", "Week ends in " + dd + "d " + hh2 + "h " + mm + "m");
+  var cb = document.getElementById("lb-claim");
+  if (cb) cb.innerHTML = (state.prizePending || 0) > 0 ? "<div class='gb pad' style='margin-bottom:14px'><div class='chb'><div><b>Weekly prize ready!</b><div class='reward'>+" + money(state.prizePending) + "</div></div><button onclick='claimPrize()'>Claim</button></div></div>" : "";
+  var ch = "";
+  CH.forEach(function (c) {
+    var v = Math.min(c.val(), c.goal), cl = (state.claimed || []).indexOf(c.id) !== -1, ok = v >= c.goal;
+    ch += "<div class='gb pad' style='margin-bottom:14px'><div class='chb'><div><b>" + c.name + "</b><div class='muted' style='margin-top:3px'>Reward <span class='reward'>+" + money(c.reward) + "</span></div></div><button " + (cl || !ok ? "disabled" : "") + " onclick=\"claimCh('" + c.id + "')\">" + (cl ? "Claimed" : ok ? "Claim" : v + "/" + c.goal) + "</button></div><div class='bar'><i style='width:" + (v / c.goal * 100) + "%'></i></div></div>";
+  });
+  var cc = document.getElementById("ch-list"); if (cc) cc.innerHTML = ch;
+
+  var rq = (state.requests || []).slice(-5).reverse(), hh = "";
+  rq.forEach(function (r) {
+    hh += "<div class='hist'><span>" + (r.type === "withdraw" ? "Withdraw" : "Deposit") + " - " + (r.method === "bkash" ? "bKash" : "Nagad") + "</span><span class='" + (r.status === "pending" ? "pend" : r.status === "approved" ? "ok" : "bad") + "'>" + (r.type === "withdraw" ? "-" : "+") + money(r.amount) + " " + r.status + "</span></div>";
+  });
+  renderJobs();
+  renderAdmin();
+  var hl = document.getElementById("hist-list"); if (hl) hl.innerHTML = hh || "<div class='muted' style='padding:10px 0'>No requests yet</div>";
+}
+function copyLink() {
+  function ok() { toast("Link copied"); }
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = refLink; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); ok(); } catch (e) { toast("Copy failed"); }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(refLink).then(ok, fallback);
+  else fallback();
+}
+document.getElementById("uname").textContent = user ? (user.username ? "@" + user.username : user.first_name) : "Open inside Telegram";
+document.getElementById("uid").textContent = user ? user.id : "—";
+
+function go(p) {
+  if (p === "admin") { if (!isAdmin()) { toast("Admins only"); return; } fillCfg(); }
+  document.querySelectorAll(".page").forEach(function (s) { s.classList.toggle("active", s.id === p); });
+  document.querySelectorAll(".ni").forEach(function (b) { b.classList.toggle("active", b.dataset.p === (NAVMAP[p] || p)); });
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll(".ni").forEach(function (b) { b.onclick = function () { go(b.dataset.p); }; });
+
+applyCfg();
+rollWeek();
+render();
+setInterval(renderExtra, 60000);
+if (isAdmin()) { document.getElementById("admin-btn").style.display = "block"; document.getElementById("top-admin").style.display = "block"; }
+</script>
+</body>
+</html>
