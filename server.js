@@ -1,17 +1,46 @@
 // server.js
 require('dotenv').config();
+
+if (!process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is missing.');
+}
+
 const express = require('express');
+const cors = require('cors');
+
 const app = express();
 
-app.use(express.json());
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : true }));
+app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Routes
-const taskRoutes = require('./routes/tasks');
-app.use('/api/tasks', taskRoutes);
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/tasks', require('./routes/tasks'));
+app.use('/api/user', require('./routes/user'));
+app.use('/api/leaderboard', require('./routes/leaderboard'));
 
 app.get('/', (req, res) => {
-  res.json({ success: true, message: "SL Global Tasks Server Running" });
+  res.json({ success: true, message: 'SL Global Tasks Server Running' });
+});
+
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, message: 'Route not found' });
+});
+
+// Central error handler (malformed JSON, unexpected failures)
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  const status = err.type === 'entity.parse.failed' ? 400 : 500;
+  if (status === 500) console.error(err);
+  res.status(status).json({
+    success: false,
+    message: status === 400 ? 'Invalid request body' : 'Internal Server Error'
+  });
 });
 
 const PORT = process.env.PORT || 3000;
