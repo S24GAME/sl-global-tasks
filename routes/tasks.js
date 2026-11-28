@@ -1,4 +1,3 @@
-// routes/tasks.js
 const express = require('express');
 const multer = require('multer');
 const fs = require('fs');
@@ -13,8 +12,7 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 async function verifyTask(taskTitle, proofText, filePath) {
   try {
-    const prompt = `
-You are a strict task verifier for a money-earning app.
+    const prompt = `You are a strict task verifier for a money-earning app.
 Task Title: "${taskTitle}"
 User Proof Text: "${proofText || 'No text proof'}"
 Rules:
@@ -22,22 +20,23 @@ Rules:
 2. If proof looks real and task is completed -> approved: true
 3. Be strict. Don't approve cheating.
 Return ONLY valid JSON, no markdown.
-Format: { "approved": true/false, "score": 0-100, "reason": "short reason" }
-`;
+Format: { "approved": true/false, "score": 0-100, "reason": "short reason" }`;
+
     let parts = [{ text: prompt }];
     if (filePath && fs.existsSync(filePath)) {
       const imageData = fs.readFileSync(filePath);
       parts.push({ inlineData: { data: imageData.toString('base64'), mimeType: 'image/jpeg' } });
     }
+
     const response = await ai.models.generateContent({
       model: 'gemini-2.0-flash',
       contents: [{ parts }],
     });
+
     let text = response.text;
     text = text.replace(/```json|```/g, '').trim();
     return text;
   } catch (err) {
-    console.error('Gemini Error:', err.message);
     return JSON.stringify({ approved: false, score: 0, reason: "AI verification failed, try again" });
   }
 }
@@ -50,6 +49,7 @@ router.post('/complete', upload.single('proofImage'), async (req, res) => {
     const userRef = db.collection('users').doc(userId);
     const taskRef = db.collection('tasks').doc(taskId);
     const [userSnap, taskSnap] = await Promise.all([userRef.get(), taskRef.get()]);
+
     if (!userSnap.exists) return res.status(404).json({ success: false, message: "User not found" });
     if (!taskSnap.exists) return res.status(404).json({ success: false, message: "Task not found" });
 
@@ -61,12 +61,14 @@ router.post('/complete', upload.single('proofImage'), async (req, res) => {
     }
 
     const aiRaw = await verifyTask(task.title || "", proofText, req.file ? req.file.path : null);
+
     let aiResult;
     try { aiResult = JSON.parse(aiRaw); } catch { aiResult = { approved: false, score: 0, reason: "Invalid AI response" }; }
 
     if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
 
     let trustScore = user.trustScore ?? 100;
+
     if (!aiResult.approved) {
       trustScore = Math.max(0, trustScore - 5);
       await userRef.update({ trustScore, updatedAt: new Date().toISOString() });
@@ -74,16 +76,18 @@ router.post('/complete', upload.single('proofImage'), async (req, res) => {
     }
 
     trustScore = Math.min(100, trustScore + 1);
+
     await userRef.update({
       balance: (user.balance || 0) + (task.reward || 0),
       trustScore,
       completedTasks: [...(user.completedTasks || []), taskId],
       updatedAt: new Date().toISOString()
     });
+
     await taskRef.update({ completedCount: admin.firestore.FieldValue.increment(1) });
+
     return res.json({ success: true, reward: task.reward, trustScore, ai: aiResult });
   } catch (err) {
-    console.error(err);
     if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
     return res.status(500).json({ success: false, message: err.message });
   }
