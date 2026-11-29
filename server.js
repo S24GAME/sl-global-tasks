@@ -9,7 +9,10 @@ const path = require('path');
 const express = require('express');
 const cors = require('cors');
 
-const app = express();
+const app = express();app.use((req, res, next) => {
+  console.log("REQUEST:", req.method, req.url);
+  next();
+});
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
