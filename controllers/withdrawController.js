@@ -177,3 +177,34 @@ exports.rejectWithdraw = async (req, res) => {
     });
   }
 };
+exports.getPendingWithdraws = async (req, res) => {
+  try {
+    const snapshot = await db
+      .collection("withdraws")
+      .where("status", "==", "pending")
+      .orderBy("requestedAt", "desc")
+      .get();
+
+    const withdraws = [];
+
+    snapshot.forEach(doc => {
+      withdraws.push({
+        id: doc.id,
+        ...doc.data()
+      });
+    });
+
+    return res.json({
+      success: true,
+      total: withdraws.length,
+      withdraws
+    });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      success: false,
+      message: "Server Error"
+    });
+  }
+};
