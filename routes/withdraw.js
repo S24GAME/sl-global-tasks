@@ -10,4 +10,5 @@ const {
 router.post("/request", verifyToken, createWithdraw);
 router.get("/history", verifyToken, getWithdrawHistory);
 
-module.exports = router;
+module.exports = router;router.put("/approve/:withdrawId", verifyToken, approveWithdraw);
+router.put("/reject/:withdrawId", verifyToken, rejectWithdraw);
