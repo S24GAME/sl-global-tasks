@@ -1,3 +1,10 @@
+const {
+  createWithdraw,
+  getWithdrawHistory,
+  approveWithdraw,
+  rejectWithdraw,
+  getPendingWithdraws
+} = require("../controllers/withdrawController");
 const adminMiddleware = require("../middleware/admin"); express = require("express");
 const router = express.Router();
 
@@ -24,4 +31,10 @@ router.put(
   verifyToken,
   adminMiddleware,
   rejectWithdraw
+);
+router.get(
+  "/pending",
+  verifyToken,
+  adminMiddleware,
+  getPendingWithdraws
 );
