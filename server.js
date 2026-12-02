@@ -27,7 +27,7 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/user', require('./routes/user'));
 app.use('/api/leaderboard', require('./routes/leaderboard'));
-
+const withdrawRoutes = require("./routes/withdraw");
 app.get('/health', (req, res) => {
   res.json({ success: true, message: 'SL Global Tasks Server Running' });
 });
