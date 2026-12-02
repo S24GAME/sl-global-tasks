@@ -96,3 +96,84 @@ exports.getWithdrawHistory = async (req, res) => {
     });
   }
 };
+exports.approveWithdraw = async (req, res) => {
+  try {
+    const { withdrawId } = req.params;
+
+    const ref = db.collection("withdraws").doc(withdrawId);
+    const doc = await ref.get();
+
+    if (!doc.exists) {
+      return res.status(404).json({
+        success: false,
+        message: "Withdraw not found"
+      });
+    }
+
+    await ref.update({
+      status: "approved",
+      processedAt: new Date(),
+      adminNote: "Approved"
+    });
+
+    return res.json({
+      success: true,
+      message: "Withdraw approved"
+    });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      success: false,
+      message: "Server Error"
+    });
+  }
+};
+
+exports.rejectWithdraw = async (req, res) => {
+  try {
+    const { withdrawId } = req.params;
+
+    const ref = db.collection("withdraws").doc(withdrawId);
+    const doc = await ref.get();
+
+    if (!doc.exists) {
+      return res.status(404).json({
+        success: false,
+        message: "Withdraw not found"
+      });
+    }
+
+    const data = doc.data();
+
+    // টাকা Wallet-এ ফেরত
+    const userRef = db.collection("users").doc(String(data.telegramId));
+    const userDoc = await userRef.get();
+
+    if (userDoc.exists) {
+      const user = userDoc.data();
+
+      await userRef.update({
+        balance: (user.balance || 0) + Number(data.amount)
+      });
+    }
+
+    await ref.update({
+      status: "rejected",
+      processedAt: new Date(),
+      adminNote: "Rejected"
+    });
+
+    return res.json({
+      success: true,
+      message: "Withdraw rejected & balance refunded"
+    });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      success: false,
+      message: "Server Error"
+    });
+  }
+};
