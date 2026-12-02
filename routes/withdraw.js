@@ -12,3 +12,16 @@ router.get("/history", verifyToken, getWithdrawHistory);
 
 module.exports = router;router.put("/approve/:withdrawId", verifyToken, approveWithdraw);
 router.put("/reject/:withdrawId", verifyToken, rejectWithdraw);
+router.put(
+  "/approve/:withdrawId",
+  verifyToken,
+  adminMiddleware,
+  approveWithdraw
+);
+
+router.put(
+  "/reject/:withdrawId",
+  verifyToken,
+  adminMiddleware,
+  rejectWithdraw
+);
