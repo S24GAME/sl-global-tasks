@@ -64,3 +64,35 @@ exports.createWithdraw = async (req, res) => {
     });
   }
 };
+exports.getWithdrawHistory = async (req, res) => {
+  try {
+    const telegramId = req.user.telegramId;
+
+    const snapshot = await db
+      .collection("withdraws")
+      .where("telegramId", "==", telegramId)
+      .orderBy("requestedAt", "desc")
+      .get();
+
+    const history = [];
+
+    snapshot.forEach(doc => {
+      history.push({
+        id: doc.id,
+        ...doc.data()
+      });
+    });
+
+    return res.json({
+      success: true,
+      history
+    });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({
+      success: false,
+      message: "Server Error"
+    });
+  }
+};
