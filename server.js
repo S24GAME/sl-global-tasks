@@ -1,24 +1,26 @@
-
 require('dotenv').config();
 
 if (!process.env.JWT_SECRET) {
   throw new Error('JWT_SECRET environment variable is missing.');
 }
 
-const path = require("path");
-const express = require("express");
-const cors = require("cors");
+const path = require('path');
+const express = require('express');
+const cors = require('cors');
 
-const withdrawRoutes = require("./routes/withdraw");
-const adminRoutes = require("./routes/admin")
-
-const withdrawRoutes = require('./routes/withdraw');
-const adminRoutes = require('./routes/admin');
+// ── Routes ─────────────────────────────────────────────
+const authRoutes       = require('./routes/auth');
+const taskRoutes       = require('./routes/tasks');
+const userRoutes       = require('./routes/user');
+const leaderboardRoutes = require('./routes/leaderboard');
+const withdrawRoutes   = require('./routes/withdraw');
+const adminRoutes      = require('./routes/admin');
 
 const app = express();
+app.set('trust proxy', 1); // Render sits behind a proxy
 
 app.use((req, res, next) => {
-  console.log("REQUEST:", req.method, req.url);
+  console.log('REQUEST:', req.method, req.url);
   next();
 });
 
@@ -27,40 +29,46 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
   .map((o) => o.trim())
   .filter(Boolean);
 
-app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : true }));
+app.use(cors({
+  origin: allowedOrigins.length ? allowedOrigins : true,
+  credentials: true,
+}));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true }));
 
-app.use("/api/auth", require("./routes/auth"));
-app.use("/api/tasks", require("./routes/tasks"));
-app.use("/api/user", require("./routes/user"));
-app.use("/api/leaderboard", require("./routes/leaderboard"));
+// ── API ────────────────────────────────────────────────
+app.use('/api/auth', authRoutes);
+app.use('/api/tasks', taskRoutes);
+app.use('/api/user', userRoutes);
+app.use('/api/leaderboard', leaderboardRoutes);
+app.use('/api/withdraw', withdrawRoutes);
+app.use('/api/admin', adminRoutes);
 
-app.use("/api/withdraw", withdrawRoutes);
-app.use("/api/admin", adminRoutes);
 app.get('/health', (req, res) => {
   res.json({ success: true, message: 'SL Global Tasks Server Running' });
 });
 
-// Mini App frontend (public/index.html), served from the same origin as the API
+// ── Mini App static files ──────────────────────────────
 app.use(express.static(path.join(__dirname, 'public')));
 
-app.get('/', (req, res) => {
-  res.json({ success: true, message: 'SL Global Tasks Server Running' });
+// SPA fallback: every non-API route returns index.html
+app.get(/^\/(?!api\/|health$).*/, (req, res) => {
+  res.sendFile(path.join(__dirname, 'public/index.html'));
 });
 
+// ── 404 for unknown /api/* routes ──────────────────────
 app.use('/api', (req, res) => {
   res.status(404).json({ success: false, message: 'Route not found' });
 });
 
-// Central error handler (malformed JSON, unexpected failures)
+// ── Central error handler ──────────────────────────────
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   const status = err.type === 'entity.parse.failed' ? 400 : 500;
   if (status === 500) console.error(err);
   res.status(status).json({
     success: false,
-    message: status === 400 ? 'Invalid request body' : 'Internal Server Error'
+    message: status === 400 ? 'Invalid request body' : 'Internal Server Error',
   });
 });
 
