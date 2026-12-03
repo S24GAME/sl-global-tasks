@@ -1,4 +1,4 @@
-// server.js
+
 require('dotenv').config();
 
 if (!process.env.JWT_SECRET) {
@@ -9,7 +9,12 @@ const path = require('path');
 const express = require('express');
 const cors = require('cors');
 
-const app = express();app.use((req, res, next) => {
+const withdrawRoutes = require('./routes/withdraw');
+const adminRoutes = require('./routes/admin');
+
+const app = express();
+
+app.use((req, res, next) => {
   console.log("REQUEST:", req.method, req.url);
   next();
 });
@@ -23,11 +28,13 @@ app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : true }));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true }));
 
-app.use('/api/auth', require('./routes/auth'));const adminRoutes = require("./routes/admin");
+app.use('/api/auth', require('./routes/auth'));
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/user', require('./routes/user'));
 app.use('/api/leaderboard', require('./routes/leaderboard'));
-const withdrawRoutes = require("./routes/withdraw");
+app.use('/api/withdraw', withdrawRoutes);
+app.use('/api/admin', adminRoutes);
+
 app.get('/health', (req, res) => {
   res.json({ success: true, message: 'SL Global Tasks Server Running' });
 });
@@ -56,8 +63,3 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Server running on ${PORT}`));
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ error: err.message });
-});
-const adminRoutes = require("./routes/admin");
