@@ -1,79 +1,148 @@
-const jwt = require('jsonwebtoken');
-const { db, admin } = require('../firebase');
-const { parseTelegramWebAppData } = require('../utils/telegramAuth');
+const User = require('../models/User');
+const AuditLog = require('../models/AuditLog');
+const { verifyTelegramAuth, verifyTelegramWebApp, isAdminTelegramId } = require('../utils/telegramAuth');
+const { generateToken } = require('../middleware/auth');
+const { successResponse, errorResponse } = require('../utils/helpers');
+const { assessRequestRisk, fingerprintFromRequest } = require('../services/antiFraud');
 
-const TOKEN_TTL = '30d';
+async function loginWithTelegram(req, res) {
+  try {
+    const { authData, initData } = req.body;
 
-function publicUser(data) {
+    let verification;
+    if (initData) {
+      verification = verifyTelegramWebApp(initData);
+    } else if (authData) {
+      verification = verifyTelegramAuth(authData);
+    } else {
+      return errorResponse(res, 'authData or initData required', 400);
+    }
+
+    if (!verification.valid) {
+      return errorResponse(res, verification.error || 'Telegram verification failed', 401);
+    }
+
+    const tgUser = verification.user;
+    let user = await User.findByTelegramId(tgUser.telegramId);
+
+    if (!user) {
+      user = await User.create(tgUser);
+      await AuditLog.create({
+        action: 'user_registered',
+        actorId: user.id,
+        actorRole: user.role,
+        targetType: 'user',
+        targetId: user.id,
+        details: { telegramId: tgUser.telegramId },
+        ip: req.ip,
+        userAgent: req.get('user-agent')
+      });
+    } else {
+      // Update profile info and last active
+      const updates = {
+        firstName: tgUser.firstName || user.firstName,
+        lastName: tgUser.lastName || user.lastName,
+        username: tgUser.username || user.username,
+        photoUrl: tgUser.photoUrl || user.photoUrl,
+        lastActiveAt: new Date().toISOString()
+      };
+      // Re-check admin status
+      if (isAdminTelegramId(tgUser.telegramId) && user.role !== 'admin') {
+        updates.role = 'admin';
+      }
+      user = await User.update(user.id, updates);
+    }
+
+    const token = generateToken({
+      id: user.id,
+      telegramId: user.telegramId,
+      role: user.role,
+      username: user.username
+    });
+
+    const risk = assessRequestRisk(req, user);
+    if (risk.shouldFreeze || user.status === 'banned') {
+      return errorResponse(res, 'Account restricted. Contact support.', 403);
+    }
+    try {
+      await User.update(user.id, { lastFingerprint: fingerprintFromRequest(req), lastRisk: risk.risk });
+    } catch (e) {}
+
+    return successResponse(res, {
+      token,
+      user: sanitizeUser(user),
+      riskLevel: risk.level
+    }, 'Login successful');
+  } catch (err) {
+    console.error('Login error:', err);
+    return errorResponse(res, err.message || 'Login failed', 500);
+  }
+}
+
+async function me(req, res) {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return errorResponse(res, 'User not found', 404);
+    return successResponse(res, sanitizeUser(user));
+  } catch (err) {
+    return errorResponse(res, err.message, 500);
+  }
+}
+
+async function refreshRole(req, res) {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return errorResponse(res, 'User not found', 404);
+
+    // Backend always determines role from trusted source
+    let role = user.role;
+    if (isAdminTelegramId(user.telegramId)) {
+      role = 'admin';
+      if (user.role !== 'admin') {
+        await User.update(user.id, { role: 'admin' });
+      }
+    }
+
+    const token = generateToken({
+      id: user.id,
+      telegramId: user.telegramId,
+      role,
+      username: user.username
+    });
+
+    return successResponse(res, {
+      token,
+      role,
+      user: sanitizeUser({ ...user, role })
+    });
+  } catch (err) {
+    return errorResponse(res, err.message, 500);
+  }
+}
+
+function sanitizeUser(user) {
   return {
-    telegramId: data.telegramId,
-    firstName: data.firstName || '',
-    username: data.username || '',
-    balance: data.balance || 0,
-    trustScore: data.trustScore ?? 100,
-    referralCount: data.referralCount || 0,
-    completedTasks: data.completedTasks || [],
-    createdAt: data.createdAt
+    id: user.id,
+    telegramId: user.telegramId,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    username: user.username,
+    photoUrl: user.photoUrl,
+    role: user.role,
+    wallet: user.wallet,
+    trustScore: user.trustScore,
+    completedTasks: user.completedTasks,
+    referrals: user.referrals,
+    referralCode: user.referralCode,
+    status: user.status,
+    settings: user.settings,
+    createdAt: user.createdAt,
+    lastActiveAt: user.lastActiveAt
   };
 }
 
-exports.publicUser = publicUser;
-
-exports.login = async (req, res) => {
-  try {
-    const parsed = parseTelegramWebAppData(req.body.initData, process.env.BOT_TOKEN);
-    if (!parsed) {
-      return res.status(401).json({ success: false, message: 'Invalid Telegram authentication' });
-    }
-
-    // Identity comes only from the signed initData, never from the request body.
-    const { id, first_name: firstName, username } = parsed.user;
-    const telegramId = String(id);
-    const now = new Date().toISOString();
-
-    const referrerId = parsed.startParam.replace(/\D/g, '');
-    const userRef = db.collection('users').doc(telegramId);
-    const referrerRef =
-      referrerId && referrerId !== telegramId ? db.collection('users').doc(referrerId) : null;
-
-    const user = await db.runTransaction(async (t) => {
-      const userSnap = await t.get(userRef);
-      const referrerSnap = referrerRef && !userSnap.exists ? await t.get(referrerRef) : null;
-
-      if (userSnap.exists) {
-        const updates = { firstName: firstName || '', username: username || '', updatedAt: now };
-        t.update(userRef, updates);
-        return { ...userSnap.data(), ...updates };
-      }
-
-      const hasReferrer = Boolean(referrerSnap && referrerSnap.exists);
-      const created = {
-        telegramId: Number(id),
-        firstName: firstName || '',
-        username: username || '',
-        balance: 0,
-        trustScore: 100,
-        referralCount: 0,
-        completedTasks: [],
-        referredBy: hasReferrer ? referrerId : null,
-        createdAt: now,
-        updatedAt: now
-      };
-      t.set(userRef, created);
-      if (hasReferrer) {
-        t.update(referrerRef, {
-          referralCount: admin.firestore.FieldValue.increment(1),
-          updatedAt: now
-        });
-      }
-      return created;
-    });
-
-    const token = jwt.sign({ telegramId }, process.env.JWT_SECRET, { expiresIn: TOKEN_TTL });
-
-    return res.json({ success: true, message: 'Login successful', token, user: publicUser(user) });
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ success: false, message: 'Internal Server Error' });
-  }
+module.exports = {
+  loginWithTelegram,
+  me,
+  refreshRole
 };
