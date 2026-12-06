@@ -1,1291 +1,711 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#0f1115">
-<title>SL Global Tasks</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<style>
-:root[data-theme="dark"]{
-  --bg:#0f1115;--surface:#161a22;--surface-2:#1c212c;--border:#232936;
-  --text:#e6e9ef;--muted:#8a93a6;--accent:#4f8cff;--accent-2:#6ea8ff;
-  --success:#22c55e;--warn:#f59e0b;--danger:#ef4444;--shadow:0 8px 30px rgba(0,0,0,.35);
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="SL Global - Complete tasks, earn rewards" />
+  <meta name="theme-color" content="#0a0a1a" />
+  <title>SL Global</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+:root {
+  --bg: #0a0f0c;
+  --bg-elevated: #0f1612;
+  --card: rgba(16, 28, 22, 0.82);
+  --card-border: rgba(212, 175, 55, 0.18);
+  --text: #f2f7f4;
+  --text-muted: #8fa898;
+  --gold: #d4af37;
+  --gold-light: #f0d78c;
+  --gold-dim: rgba(212, 175, 55, 0.15);
+  --green: #1a6b4a;
+  --green-bright: #2dd4a0;
+  --green-dim: rgba(45, 212, 160, 0.12);
+  --cyan: var(--green-bright);
+  --cyan-dim: var(--green-dim);
+  --purple: var(--gold);
+  --purple-dim: var(--gold-dim);
+  --success: #2dd4a0;
+  --warning: #e8b84a;
+  --danger: #e85d5d;
+  --glow-gold: 0 0 24px rgba(212, 175, 55, 0.28);
+  --glow-green: 0 0 20px rgba(45, 212, 160, 0.2);
+  --radius: 18px;
+  --radius-sm: 14px;
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  --header-h: 56px;
+  --nav-h: 68px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
-:root[data-theme="light"]{
-  --bg:#f6f7fb;--surface:#ffffff;--surface-2:#f2f4f9;--border:#e5e8ee;
-  --text:#111827;--muted:#6b7280;--accent:#2563eb;--accent-2:#1d4ed8;
-  --success:#16a34a;--warn:#d97706;--danger:#dc2626;--shadow:0 6px 20px rgba(15,23,42,.08);
+[data-theme="light"] {
+  --bg: #f3f7f4;
+  --bg-elevated: #ffffff;
+  --card: rgba(255, 255, 255, 0.92);
+  --card-border: rgba(26, 107, 74, 0.15);
+  --text: #0c1610;
+  --text-muted: #5a7264;
+  --gold: #b8962e;
+  --gold-light: #c9a84a;
 }
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;background:var(--bg);color:var(--text)}
-a{color:var(--accent);text-decoration:none}
-button{font:inherit;cursor:pointer}
-input,select,textarea{font:inherit;color:inherit;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;width:100%;outline:none}
-input:focus,select:focus,textarea:focus{border-color:var(--accent)}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
-
-#boot{display:flex;align-items:center;justify-content:center;height:100vh;color:var(--muted);gap:12px}
-.spinner{width:22px;height:22px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-
-#shell{display:none;height:100vh;grid-template-columns:260px 1fr}
-#shell.show{display:grid}
-#sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
-.brand{padding:18px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px}
-.brand .dot{width:10px;height:10px;border-radius:3px;background:var(--accent);box-shadow:0 0 14px var(--accent)}
-.nav{flex:1;overflow-y:auto;padding:12px 10px}
-.nav-group{margin-bottom:14px}
-.nav-label{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);padding:6px 12px}
-.nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--text);opacity:.85;font-size:14px}
-.nav a:hover{background:var(--surface-2);opacity:1}
-.nav a.active{background:linear-gradient(135deg,rgba(79,140,255,.18),rgba(79,140,255,.06));color:var(--accent);opacity:1;font-weight:600}
-.nav a .ico{width:18px;height:18px;display:grid;place-items:center;font-size:15px}
-.nav-badge{margin-left:auto;background:var(--danger);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px;font-weight:600}
-.sidebar-footer{padding:12px;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
-
-#main{display:flex;flex-direction:column;overflow:hidden}
-#topbar{display:flex;align-items:center;gap:12px;padding:14px 22px;border-bottom:1px solid var(--border);background:var(--surface)}
-#topbar .title{font-size:16px;font-weight:600}
-#topbar .spacer{flex:1}
-.icon-btn{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;color:var(--text)}
-.icon-btn:hover{border-color:var(--accent)}
-.pill{padding:6px 12px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;color:var(--muted)}
-.pill.live{color:var(--success);border-color:rgba(34,197,94,.35)}
-#app{flex:1;overflow-y:auto;padding:22px}
-#hamburger{display:none}
-
-.grid{display:grid;gap:16px}
-.grid-4{grid-template-columns:repeat(4,1fr)}
-.grid-3{grid-template-columns:repeat(3,1fr)}
-.grid-2{grid-template-columns:repeat(2,1fr)}
-@media(max-width:1100px){.grid-4{grid-template-columns:repeat(2,1fr)}.grid-3{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:760px){.grid-4,.grid-3,.grid-2{grid-template-columns:1fr}}
-
-.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:var(--shadow)}
-.card h3{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-.stat{font-size:26px;font-weight:700}
-.stat.sm{font-size:20px}
-.sub{color:var(--muted);font-size:13px;margin-top:4px}
-
-.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.gap-8{gap:8px}
-.mt-16{margin-top:16px}
-.mt-24{margin-top:24px}
-.btn{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:10px 16px;font-weight:600;font-size:14px}
-.btn:hover{background:var(--accent-2)}
-.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
-.btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
-.btn.danger{background:var(--danger)}
-.btn.success{background:var(--success)}
-.btn.sm{padding:6px 10px;font-size:12px;border-radius:8px}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
-th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:600}
-tr:hover td{background:var(--surface-2)}
-.table-wrap{overflow-x:auto}
-
-.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.03em}
-.tag.green{background:rgba(34,197,94,.15);color:var(--success)}
-.tag.amber{background:rgba(245,158,11,.15);color:var(--warn)}
-.tag.red{background:rgba(239,68,68,.15);color:var(--danger)}
-.tag.blue{background:rgba(79,140,255,.15);color:var(--accent)}
-.tag.gray{background:var(--surface-2);color:var(--muted)}
-
-.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
-.field label{font-size:12px;color:var(--muted);font-weight:600}
-.hint{font-size:12px;color:var(--muted)}
-
-.dropzone{border:2px dashed var(--border);border-radius:14px;padding:28px;text-align:center;color:var(--muted);cursor:pointer;transition:.2s}
-.dropzone:hover,.dropzone.drag{border-color:var(--accent);color:var(--accent);background:rgba(79,140,255,.05)}
-.progress{height:8px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin-top:8px}
-.progress .bar{height:100%;background:var(--accent);width:0;transition:width .2s}
-.file-item{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--border);border-radius:10px;margin-top:8px;background:var(--surface-2)}
-.file-item img,.file-item video{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#000}
-
-.toast-wrap{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:8px;z-index:1000}
-.toast{padding:12px 16px;border-radius:10px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);font-size:13px;animation:slideIn .2s ease}
-.toast.success{border-left:3px solid var(--success)}
-.toast.error{border-left:3px solid var(--danger)}
-.toast.info{border-left:3px solid var(--accent)}
-@keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:none;opacity:1}}
-
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:999;padding:20px}
-.modal .panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto;padding:22px}
-.modal .panel h2{margin:0 0 16px;font-size:18px}
-
-.empty{padding:40px;text-align:center;color:var(--muted);font-size:14px}
-
-.tabs{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:16px;flex-wrap:wrap}
-.tabs .tab{padding:10px 14px;color:var(--muted);font-size:13px;font-weight:600;border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none}
-.tabs .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
-
-.avatars{display:flex;gap:-8px}
-.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff;margin-right:-6px;border:2px solid var(--surface)}
-
-.bar-chart{display:flex;align-items:flex-end;gap:8px;height:120px;padding-top:10px}
-.bar-chart .bar{flex:1;background:linear-gradient(180deg,var(--accent),rgba(79,140,255,.25));border-radius:6px 6px 0 0;min-height:4px;position:relative}
-.bar-chart .bar span{position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted)}
-
-.online-dot{width:8px;height:8px;border-radius:50%;background:var(--success);display:inline-block;box-shadow:0 0 8px var(--success);animation:pulse 1.5s infinite}
-@keyframes pulse{50%{opacity:.5}}
-
-@media(max-width:800px){
-  #shell{grid-template-columns:1fr}
-  #sidebar{position:fixed;left:0;top:0;bottom:0;width:260px;z-index:100;transform:translateX(-100%);transition:transform .25s}
-  #sidebar.open{transform:none}
-  #hamburger{display:inline-block}
-  #app{padding:14px}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
-</style>
+body {
+  background:
+    radial-gradient(ellipse 90% 50% at 50% -15%, rgba(26, 107, 74, 0.35), transparent),
+    radial-gradient(ellipse 50% 40% at 100% 80%, rgba(212, 175, 55, 0.08), transparent),
+    var(--bg);
+  background-attachment: fixed;
+}
+#app { min-height: 100%; min-height: 100dvh; }
+.hidden { display: none !important; }
+.loading-screen {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100vh; height: 100dvh; gap: 1rem; color: var(--text-muted);
+}
+.spinner {
+  width: 40px; height: 40px;
+  border: 3px solid rgba(212, 175, 55, 0.2);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.glass {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.screen { min-height: 100vh; min-height: 100dvh; }
+.login-card {
+  max-width: 380px; margin: 12vh auto; padding: 2.5rem 1.75rem;
+  border-radius: 24px; text-align: center;
+  box-shadow: var(--glow-gold);
+  animation: fadeUp 0.4s ease;
+}
+.logo-mark {
+  width: 56px; height: 56px; margin: 0 auto 0.75rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--green-bright), var(--gold));
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 1.25rem; color: #0a0f0c;
+  box-shadow: var(--glow-gold);
+}
+.logo h1 { font-size: 1.5rem; font-weight: 700; }
+.verified {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--gold); color: #0a0f0c; font-size: 0.65rem; font-weight: 800;
+  vertical-align: middle; margin-left: 2px;
+}
+.subtitle { color: var(--text-muted); margin: 0.5rem 0 1.75rem; font-size: 0.9rem; }
+.login-hint { color: var(--text-muted); font-size: 0.8rem; margin-top: 0.85rem; }
+.dev-login { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--card-border); }
+.dev-label { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.dev-login .btn { margin: 0.25rem; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  padding: 0.7rem 1.25rem; border: none; border-radius: 999px;
+  font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+  font-family: inherit; color: var(--text);
+}
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-glow {
+  background: linear-gradient(135deg, rgba(45, 212, 160, 0.2), rgba(212, 175, 55, 0.25));
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: var(--gold-light);
+  box-shadow: var(--glow-gold);
+}
+.btn-primary {
+  background: linear-gradient(135deg, #1a6b4a, #d4af37);
+  color: #0a0f0c; border: none; font-weight: 700;
+}
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--card-border);
+  color: var(--text-muted);
+}
+.btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+.btn-success { background: var(--green-dim); border: 1px solid var(--success); color: var(--success); }
+.btn-danger { background: rgba(232, 93, 93, 0.15); border: 1px solid var(--danger); color: var(--danger); }
+.btn-sm { padding: 0.4rem 0.85rem; font-size: 0.8rem; }
+.btn-lg { padding: 0.9rem 1.5rem; font-size: 1rem; width: 100%; }
+.btn-block { width: 100%; }
+.btn-outline-cyan, .btn-outline-green {
+  background: transparent;
+  border: 1.5px solid var(--green-bright);
+  color: var(--green-bright);
+  border-radius: 999px;
+}
+.btn-outline-purple, .btn-outline-gold {
+  background: transparent;
+  border: 1.5px solid var(--gold);
+  color: var(--gold-light);
+  border-radius: 999px;
+}
+.icon-btn {
+  background: transparent; border: none; color: var(--text-muted);
+  font-size: 1.1rem; cursor: pointer; padding: 0.4rem; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  line-height: 1;
+}
+.icon-btn:hover { color: var(--gold); background: var(--gold-dim); }
+.app-header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  height: var(--header-h);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 1rem;
+  background: rgba(10, 15, 12, 0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.12);
+}
+.header-left { display: flex; flex-direction: column; gap: 0; }
+.brand { font-weight: 700; font-size: 1.05rem; letter-spacing: -0.02em; }
+.welcome-text { font-size: 0.75rem; color: var(--text-muted); }
+.header-right { display: flex; align-items: center; gap: 0.35rem; }
+.badge-wrap { position: relative; }
+.badge {
+  position: absolute; top: 0; right: 0;
+  background: var(--danger); color: #fff;
+  font-size: 0.6rem; min-width: 15px; height: 15px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; padding: 0 3px;
+  font-weight: 700;
+}
+.content {
+  padding: 0.75rem 1rem;
+  padding-top: calc(var(--header-h) + 0.5rem);
+  padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 1rem);
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  animation: fadeUp 0.3s ease;
+}
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+  height: calc(var(--nav-h) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  display: flex; align-items: stretch; justify-content: space-around;
+  background: rgba(12, 18, 14, 0.94);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(212, 175, 55, 0.18);
+  border-radius: 20px 20px 0 0;
+  max-width: 480px;
+  margin: 0 auto;
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.2rem; text-decoration: none; color: var(--text-muted);
+  font-size: 0.65rem; font-weight: 500; padding: 0.4rem 0.2rem;
+  transition: color 0.15s;
+}
+.nav-item svg { opacity: 0.7; }
+.nav-item.active { color: var(--gold); }
+.nav-item.active svg { opacity: 1; filter: drop-shadow(0 0 6px rgba(212, 175, 55, 0.55)); }
+.balance-card {
+  background: linear-gradient(145deg, rgba(20, 40, 30, 0.95), rgba(12, 28, 20, 0.9));
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 20px;
+  padding: 1.5rem 1.25rem 1.25rem;
+  margin-bottom: 1.25rem;
+  box-shadow: var(--glow-gold), inset 0 1px 0 rgba(255,255,255,0.04);
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.balance-card::before {
+  content: '';
+  position: absolute; inset: -50%;
+  background: radial-gradient(circle at 30% 20%, rgba(45, 212, 160, 0.1), transparent 50%),
+              radial-gradient(circle at 80% 80%, rgba(212, 175, 55, 0.12), transparent 40%);
+  pointer-events: none;
+}
+.premium-badge {
+  position: absolute; top: 12px; right: 12px; z-index: 2;
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 0.04em;
+  padding: 0.3rem 0.65rem; border-radius: 999px;
+  background: rgba(212, 175, 55, 0.12);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  color: var(--gold-light);
+}
+.balance-label { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.35rem; position: relative; }
+.balance-amount {
+  font-size: 1.9rem; font-weight: 800; letter-spacing: -0.03em;
+  background: linear-gradient(90deg, var(--gold-light), #fff, var(--green-bright));
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.35));
+  position: relative; line-height: 1.15;
+}
+.balance-meta {
+  display: flex; justify-content: center; gap: 0.5rem; margin: 0.75rem 0 0.25rem;
+  position: relative; flex-wrap: wrap;
+}
+.chip {
+  font-size: 0.7rem; padding: 0.25rem 0.65rem; border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3); color: var(--text-muted);
+  border: 1px solid rgba(212, 175, 55, 0.12);
+}
+.section-label {
+  text-align: center; font-size: 0.7rem; font-weight: 600;
+  letter-spacing: 0.2em; color: var(--text-muted);
+  margin: 0.5rem 0 0.85rem;
+  display: flex; align-items: center; gap: 0.75rem;
+}
+.section-label::before, .section-label::after {
+  content: ''; flex: 1; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(212, 175, 55, 0.35), transparent);
+}
+.section-label.left { justify-content: flex-start; letter-spacing: 0.12em; }
+.section-label.left::before { display: none; }
+.actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+.action-tile {
+  background: linear-gradient(160deg, rgba(18, 32, 24, 0.95), rgba(12, 24, 18, 0.9));
+  border: 1px solid rgba(212, 175, 55, 0.16);
+  border-radius: 16px;
+  padding: 1.35rem 1rem;
+  text-align: center; cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+  text-decoration: none; color: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
+}
+.action-tile:hover, .action-tile:active {
+  border-color: rgba(212, 175, 55, 0.45);
+  box-shadow: var(--glow-gold);
+  transform: translateY(-2px);
+}
+.action-tile .tile-icon {
+  width: 44px; height: 44px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.4rem;
+  background: var(--gold-dim); color: var(--gold);
+  box-shadow: 0 0 16px rgba(212, 175, 55, 0.15);
+}
+.action-tile.cyan .tile-icon, .action-tile.green .tile-icon {
+  background: var(--green-dim); color: var(--green-bright);
+}
+.action-tile span { font-size: 0.9rem; font-weight: 600; }
+.empty-tasks, .empty-inline {
+  background: linear-gradient(160deg, rgba(16, 28, 22, 0.9), rgba(12, 22, 16, 0.85));
+  border: 1px solid rgba(212, 175, 55, 0.12);
+  border-radius: 16px;
+  padding: 2rem 1.25rem;
+  text-align: center;
+}
+.empty-inline { border-radius: 999px; padding: 0.9rem 1.25rem; color: var(--text-muted); font-size: 0.85rem; }
+.empty-tasks .empty-icon { font-size: 2.25rem; margin-bottom: 0.75rem; opacity: 0.8; }
+.empty-tasks h3 { font-size: 1rem; font-weight: 600; margin-bottom: 0.35rem; }
+.empty-tasks p { font-size: 0.8rem; color: var(--text-muted); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius);
+  padding: 1.15rem;
+  margin-bottom: 0.85rem;
+  backdrop-filter: blur(12px);
+}
+.card-title { font-weight: 600; margin-bottom: 0.75rem; font-size: 0.95rem; }
+.page-title { font-size: 1.35rem; font-weight: 700; margin-bottom: 1rem; color: var(--gold-light); }
+.page-title.backable { display: flex; align-items: center; gap: 0.35rem; }
+.back-btn { background: none; border: none; color: var(--gold); font-size: 1.5rem; cursor: pointer; padding: 0 0.25rem; line-height: 1; }
+.page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem; }
+.page-header h2 { font-size: 1.25rem; font-weight: 700; color: var(--gold-light); }
+.stats-grid, .stats-row {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.65rem; margin-bottom: 1rem;
+}
+.stats-row { grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.stat-card, .stat-pill {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 1rem;
+  backdrop-filter: blur(10px);
+}
+.stat-pill { padding: 0.85rem 0.5rem; text-align: center; border-radius: 14px; }
+.stat-pill.flat { background: transparent; border: none; padding: 0.35rem; }
+.stat-card .label, .stat-pill .label { color: var(--text-muted); font-size: 0.65rem; margin-bottom: 0.2rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.stat-card .value, .stat-pill .value { font-size: 1.2rem; font-weight: 700; color: var(--gold-light); }
+.category-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.55rem; margin-bottom: 1rem;
+}
+.cat-tile {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 0.9rem 0.4rem;
+  text-align: center; cursor: pointer;
+  font-size: 0.72rem; font-weight: 600;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.cat-tile:hover, .cat-tile.active {
+  border-color: var(--gold);
+  box-shadow: var(--glow-gold);
+}
+.cat-tile .ico { font-size: 1.35rem; display: block; margin-bottom: 0.35rem; }
+.task-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 1.1rem;
+  transition: border-color 0.15s;
+  margin-bottom: 0.65rem;
+}
+.task-card:hover { border-color: rgba(212, 175, 55, 0.4); }
+.task-card h3 { font-size: 0.95rem; margin-bottom: 0.4rem; }
+.task-card p { color: var(--text-muted); font-size: 0.8rem; margin-bottom: 0.65rem; }
+.task-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.reward-badge {
+  background: rgba(212, 175, 55, 0.15); color: var(--gold-light);
+  padding: 0.25rem 0.6rem; border-radius: 8px; font-weight: 700; font-size: 0.85rem;
+}
+.platform-tag {
+  font-size: 0.65rem; padding: 0.15rem 0.45rem; border-radius: 6px;
+  background: var(--green-dim); color: var(--green-bright); font-weight: 600;
+}
+.status-badge {
+  display: inline-block; padding: 0.2rem 0.5rem; border-radius: 6px;
+  font-size: 0.7rem; font-weight: 600; text-transform: capitalize;
+}
+.status-active, .status-auto_approved { background: var(--green-dim); color: var(--success); }
+.status-pending_review, .status-pending, .status-needs_review { background: rgba(232, 184, 74, 0.15); color: var(--warning); }
+.status-completed, .status-approved { background: var(--green-dim); color: var(--success); }
+.status-rejected, .status-fraud, .status-duplicate { background: rgba(232, 93, 93, 0.15); color: var(--danger); }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+th, td { text-align: left; padding: 0.65rem 0.5rem; border-bottom: 1px solid var(--card-border); }
+th { color: var(--text-muted); font-weight: 500; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.form-group { margin-bottom: 0.9rem; }
+.form-group label { display: block; font-size: 0.8rem; font-weight: 500; margin-bottom: 0.3rem; color: var(--text-muted); }
+.form-control {
+  width: 100%; padding: 0.7rem 0.9rem;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--card-border);
+  border-radius: 10px; color: var(--text);
+  font-size: 0.9rem; font-family: inherit;
+}
+.form-control:focus {
+  outline: none; border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
+}
+textarea.form-control { min-height: 90px; resize: vertical; }
+.upload-zone {
+  border: 2px dashed rgba(212, 175, 55, 0.3);
+  border-radius: var(--radius);
+  padding: 1.75rem; text-align: center; cursor: pointer;
+}
+.upload-zone:hover { border-color: var(--gold); }
+.upload-zone input { display: none; }
+.progress-bar { height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; margin-top: 0.75rem; }
+.progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--green-bright), var(--gold)); width: 0%; transition: width 0.2s; }
+.tabs { display: flex; gap: 0.15rem; margin-bottom: 1rem; border-bottom: 1px solid var(--card-border); overflow-x: auto; }
+.tab {
+  padding: 0.55rem 0.9rem; background: none; border: none;
+  color: var(--text-muted); cursor: pointer; font-size: 0.85rem;
+  font-family: inherit; border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+.toast-container {
+  position: fixed; bottom: calc(var(--nav-h) + 1rem); left: 50%;
+  transform: translateX(-50%); z-index: 1000;
+  display: flex; flex-direction: column; gap: 0.5rem; width: calc(100% - 2rem); max-width: 360px;
+}
+.toast {
+  background: rgba(16, 28, 22, 0.96); border: 1px solid var(--card-border);
+  border-radius: 12px; padding: 0.8rem 1.1rem;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  animation: fadeUp 0.25s ease; font-size: 0.875rem;
+}
+.toast.success { border-left: 3px solid var(--success); }
+.toast.error { border-left: 3px solid var(--danger); }
+.toast.info { border-left: 3px solid var(--gold); }
+.modal {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: flex-end; justify-content: center; padding: 0;
+}
+@media (min-width: 480px) { .modal { align-items: center; padding: 1rem; } }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.7); }
+.modal-content {
+  position: relative; width: 100%; max-width: 420px;
+  max-height: 85vh; overflow-y: auto;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -8px 40px rgba(0,0,0,0.5);
+}
+@media (min-width: 480px) { .modal-content { border-radius: 20px; } }
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1rem 1.15rem; border-bottom: 1px solid var(--card-border);
+}
+.modal-body { padding: 1.15rem; }
+.glow-card { border-color: rgba(212, 175, 55, 0.3); box-shadow: var(--glow-gold); }
+.ref-code { font-size: 1.5rem; font-weight: 800; letter-spacing: 0.04em; margin-top: 0.25rem; color: var(--gold-light); }
+.ref-link-box {
+  margin-top: 0.4rem; padding: 0.75rem 1rem; border-radius: 12px;
+  border: 1px solid rgba(212, 175, 55, 0.25); background: rgba(0, 0, 0, 0.25);
+  font-size: 0.8rem; color: var(--text-muted); word-break: break-all;
+}
+.btn-row { display: flex; gap: 0.65rem; margin-top: 1rem; }
+.btn-row .btn { flex: 1; }
+.how-list { margin: 0; padding-left: 1.2rem; color: var(--text-muted); font-size: 0.85rem; line-height: 1.7; }
+.muted { color: var(--text-muted); }
+.small { font-size: 0.75rem; }
+.center { text-align: center; }
+.profile-name { font-size: 1.15rem; font-weight: 700; }
+.profile-id { font-size: 0.95rem; color: var(--text-muted); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; padding: 0.35rem 0; }
+.toggle { position: relative; width: 46px; height: 26px; display: inline-block; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-slider {
+  position: absolute; inset: 0; background: rgba(255,255,255,0.12);
+  border-radius: 999px; transition: 0.2s; cursor: pointer;
+}
+.toggle-slider::before {
+  content: ''; position: absolute; width: 20px; height: 20px;
+  left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: 0.2s;
+}
+.toggle input:checked + .toggle-slider {
+  background: linear-gradient(135deg, var(--green-bright), var(--gold));
+}
+.toggle input:checked + .toggle-slider::before { transform: translateX(20px); }
+.podium { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; align-items: end; }
+.podium-card {
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: 16px; padding: 1rem 0.5rem; text-align: center;
+}
+.podium-card.gold { border-color: rgba(212, 175, 55, 0.55); box-shadow: var(--glow-gold); transform: scale(1.05); }
+.medal { font-size: 1.25rem; margin-bottom: 0.35rem; }
+.podium-avatar {
+  width: 40px; height: 40px; margin: 0 auto 0.4rem; border-radius: 50%;
+  background: linear-gradient(135deg, var(--green-bright), var(--gold));
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 0.95rem; color: #0a0f0c;
+}
+.podium-name { font-size: 0.75rem; font-weight: 600; word-break: break-all; }
+.podium-amount { font-size: 0.8rem; color: var(--gold); margin-top: 0.25rem; font-weight: 700; }
+.lb-item {
+  display: flex; align-items: center; gap: 0.85rem;
+  padding: 0.8rem 1rem; background: var(--card); border: 1px solid var(--card-border);
+  border-radius: 12px; margin-bottom: 0.5rem;
+}
+.lb-rank { font-weight: 800; width: 28px; text-align: center; color: var(--text-muted); }
+.lb-rank.top { color: var(--gold); }
+.lb-info { flex: 1; }
+.lb-name { font-weight: 600; font-size: 0.9rem; }
+.lb-stats { font-size: 0.75rem; color: var(--text-muted); }
+.verify-result {
+  padding: 0.75rem; border-radius: 12px; margin-top: 0.75rem; font-size: 0.85rem;
+}
+.verify-result.approved { background: var(--green-dim); border: 1px solid var(--success); }
+.verify-result.review { background: rgba(232, 184, 74, 0.12); border: 1px solid var(--warning); }
+.verify-result.rejected { background: rgba(232, 93, 93, 0.12); border: 1px solid var(--danger); }
+@media (min-width: 768px) {
+  .content { max-width: 560px; }
+  .bottom-nav { max-width: 560px; left: 50%; transform: translateX(-50%); right: auto; width: 100%; }
+}
+  
+/* Verification & Result Popups */
+.result-popup {
+  text-align: center;
+  padding: 0.5rem 0 0.25rem;
+}
+.result-popup .rp-icon {
+  width: 64px; height: 64px; margin: 0 auto 1rem;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.75rem;
+  position: relative;
+}
+.result-popup .rp-icon.verifying {
+  background: var(--gold-dim);
+  border: 2px solid rgba(212, 175, 55, 0.45);
+  box-shadow: var(--glow-gold);
+  animation: pulse-gold 1.4s ease-in-out infinite;
+}
+.result-popup .rp-icon.success {
+  background: var(--green-dim);
+  border: 2px solid rgba(45, 212, 160, 0.5);
+  box-shadow: var(--glow-green);
+}
+.result-popup .rp-icon.review {
+  background: rgba(232, 184, 74, 0.15);
+  border: 2px solid rgba(232, 184, 74, 0.45);
+}
+.result-popup .rp-icon.fail {
+  background: rgba(232, 93, 93, 0.15);
+  border: 2px solid rgba(232, 93, 93, 0.45);
+}
+@keyframes pulse-gold {
+  0%, 100% { box-shadow: 0 0 12px rgba(212, 175, 55, 0.25); transform: scale(1); }
+  50% { box-shadow: 0 0 28px rgba(212, 175, 55, 0.55); transform: scale(1.04); }
+}
+.result-popup h3 {
+  font-size: 1.15rem; font-weight: 700; margin-bottom: 0.35rem;
+  color: var(--gold-light);
+}
+.result-popup .rp-sub {
+  color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.15rem;
+  line-height: 1.45;
+}
+.result-popup .rp-meta {
+  background: rgba(0,0,0,0.28);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1.15rem;
+  text-align: left;
+}
+.result-popup .rp-row {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 0.875rem; padding: 0.3rem 0;
+}
+.result-popup .rp-row + .rp-row { border-top: 1px solid rgba(212,175,55,0.08); }
+.result-popup .rp-label { color: var(--text-muted); }
+.result-popup .rp-value { font-weight: 600; color: var(--text); }
+.result-popup .rp-value.reward { color: var(--gold-light); font-weight: 700; }
+.result-popup .rp-actions {
+  display: flex; flex-direction: column; gap: 0.55rem;
+}
+.result-popup .rp-actions .btn { width: 100%; }
+.result-popup .spin-ring {
+  width: 28px; height: 28px;
+  border: 3px solid rgba(212, 175, 55, 0.2);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+  </style>
 </head>
 <body>
+  <div id="app">
+    <!-- Loading -->
+    <div id="loading-screen" class="loading-screen">
+      <div class="spinner"></div>
+      <p>Loading SL Global...</p>
+    </div>
 
-<div id="boot"><div class="spinner"></div><span>Connecting to SL Global Tasks…</span></div>
-
-<div id="shell">
-  <aside id="sidebar">
-    <div class="brand"><span class="dot"></span> SL Global Tasks</div>
-    <nav class="nav" id="nav"></nav>
-    <div class="sidebar-footer" id="sidebarFooter"></div>
-  </aside>
-  <div id="main">
-    <header id="topbar">
-      <button class="icon-btn" id="hamburger">☰</button>
-      <div class="title" id="pageTitle">Dashboard</div>
-      <div class="spacer"></div>
-      <span class="pill live" id="connPill"><span class="online-dot"></span> Online</span>
-      <button class="icon-btn" id="themeBtn" title="Toggle theme">◐</button>
-      <button class="icon-btn" id="langBtn" title="Language">EN</button>
-      <button class="icon-btn" id="notifBtn" title="Notifications">🔔<span id="notifCount"></span></button>
-      <div class="avatar" id="userAvatar" title="Profile">U</div>
-    </header>
-    <section id="app"></section>
-  </div>
-</div>
-
-<div class="toast-wrap" id="toasts"></div>
-<div id="modalRoot"></div>
-
-<script type="module">
-/* =========================================================================
-   SL Global Tasks — Single-File SPA (User + Admin)
-   ========================================================================= */
-
-const API = window.__SLGT_API__ || (location.origin + '/api');
-const DEMO = new URLSearchParams(location.search).has('demo');
-
-/* ---------- State ---------- */
-const state = {
-  token: localStorage.getItem('slgt_token') || null,
-  user:  JSON.parse(localStorage.getItem('slgt_user') || 'null'),
-  theme: localStorage.getItem('slgt_theme') || 'dark',
-  lang:  localStorage.getItem('slgt_lang') || 'en',
-  route: '',
-  notif: 3,
-  tg: window.Telegram?.WebApp || null,
-};
-
-/* ---------- i18n ---------- */
-const I18N = {
-  en: {
-    dashboard:'Dashboard', profile:'Profile', wallet:'Wallet', tasks:'Available Tasks',
-    active:'Active Tasks', completed:'Completed Tasks', history:'Task History',
-    withdraw:'Withdraw', withdrawHistory:'Withdraw History', referrals:'Referrals',
-    leaderboard:'Leaderboard', notifications:'Notifications', support:'Support',
-    settings:'Settings', files:'My Files', overview:'Overview',
-    users:'User Management', taskMgmt:'Task Management', proofs:'Proof Review',
-    aiReview:'AI Review', withdrawals:'Withdraw Management', analytics:'Analytics',
-    onlineUsers:'Online / Active Users', broadcast:'Broadcast', banners:'Banners',
-    audit:'Audit Logs', adminSettings:'Settings', adminPanel:'Admin Panel',
-    userPanel:'User Panel', logout:'Logout',
-    submitProof:'Submit Proof', uploadProof:'Upload Proof Files', dragDrop:'Click or drag files here',
-    verifiedByAI:'Verified by AI', trustScore:'Trust Score', withdrawNow:'Request Withdrawal',
-    requestWithdraw:'Request Withdrawal', availableBalance:'Available Balance',
-    pendingBalance:'Pending', totalEarned:'Total Earned',
-  },
-  bn: {
-    dashboard:'ড্যাশবোর্ড', profile:'প্রোফাইল', wallet:'ওয়ালেট', tasks:'উপলব্ধ কাজ',
-    active:'সক্রিয় কাজ', completed:'সম্পন্ন কাজ', history:'কাজের ইতিহাস',
-    withdraw:'উত্তোলন', withdrawHistory:'উত্তোলন ইতিহাস', referrals:'রেফারেল',
-    leaderboard:'লিডারবোর্ড', notifications:'বিজ্ঞপ্তি', support:'সহায়তা',
-    settings:'সেটিংস', files:'আমার ফাইল', overview:'সংক্ষিপ্ত',
-    users:'ব্যবহারকারী', taskMgmt:'কাজ ব্যবস্থাপনা', proofs:'প্রুফ পর্যালোচনা',
-    aiReview:'AI পর্যালোচনা', withdrawals:'উত্তোলন ব্যবস্থাপনা', analytics:'বিশ্লেষণ',
-    onlineUsers:'অনলাইন ব্যবহারকারী', broadcast:'সম্প্রচার', banners:'ব্যানার',
-    audit:'অডিট লগ', adminSettings:'সেটিংস', adminPanel:'অ্যাডমিন প্যানেল',
-    userPanel:'ব্যবহারকারী প্যানেল', logout:'লগআউট',
-    submitProof:'প্রুফ জমা দিন', uploadProof:'প্রুফ ফাইল আপলোড করুন', dragDrop:'এখানে ফাইল টেনে ছাড়ুন',
-    verifiedByAI:'AI যাচাইকৃত', trustScore:'ট্রাস্ট স্কোর', withdrawNow:'উত্তোলন অনুরোধ',
-    requestWithdraw:'উত্তোলন অনুরোধ', availableBalance:'উপলব্ধ ব্যালেন্স',
-    pendingBalance:'বিচারাধীন', totalEarned:'মোট আয়',
-  }
-};
-const t = (k) => I18N[state.lang]?.[k] || I18N.en[k] || k;
-
-/* ---------- Utils ---------- */
-const $ = (s, r=document) => r.querySelector(s);
-const $$ = (s, r=document) => [...r.querySelectorAll(s)];
-const esc = (s='') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money = (n) => '$' + Number(n || 0).toFixed(2);
-const dt = (ts) => ts ? new Date(ts.seconds ? ts.seconds*1000 : ts).toLocaleString() : '—';
-
-function toast(msg, type='info'){
-  const el = document.createElement('div');
-  el.className = 'toast ' + type;
-  el.textContent = msg;
-  $('#toasts').appendChild(el);
-  setTimeout(()=>{ el.style.opacity='0'; setTimeout(()=>el.remove(),200); }, 3200);
-}
-
-async function api(path, opts={}){
-  const headers = { 'Content-Type':'application/json', ...(opts.headers||{}) };
-  if (state.token) headers.Authorization = 'Bearer ' + state.token;
-  if (state.tg?.initData) headers['X-Telegram-Init'] = state.tg.initData;
-
-  try {
-    const res = await fetch(API + path, { ...opts, headers });
-    if (res.status === 401) { logout(); throw new Error('Session expired'); }
-    const data = await res.json().catch(()=>({}));
-    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-    return data;
-  } catch (e) {
-    if (DEMO) return demoMock(path, opts);
-    throw e;
-  }
-}
-
-/* Demo mock — lets the single file run standalone */
-function demoMock(path, opts){
-  const r = path.split('?')[0];
-  if (r === '/me') return demoUser();
-  if (r === '/tasks') return { items: demoTasks() };
-  if (r === '/tasks/active') return { items: demoTasks().slice(0,2).map(t=>({...t,status:'in_progress'})) };
-  if (r === '/tasks/completed') return { items: demoTasks().slice(0,1).map(t=>({...t,status:'completed'})) };
-  if (r === '/wallet') return demoUser().wallet;
-  if (r === '/withdrawals') return { items: demoWithdrawals() };
-  if (r === '/leaderboard') return { items: demoLeaderboard() };
-  if (r === '/notifications') return { items: demoNotifications() };
-  if (r === '/admin/stats') return demoAdminStats();
-  if (r === '/admin/users') return { items: demoUsers() };
-  if (r === '/admin/proofs') return { items: demoProofs() };
-  if (r === '/admin/withdrawals') return { items: demoWithdrawals() };
-  if (r === '/admin/audit') return { items: demoAudit() };
-  if (opts.method === 'POST') return { ok: true };
-  return {};
-}
-
-/* ---------- Demo data ---------- */
-const demoUser = () => ({
-  id:'u_1024', telegramId:1024, name:'Rahim Ahmed', username:'rahim_a',
-  role: state.user?.role || 'user', trustScore: 82,
-  wallet: { availableUsd: 24.50, pendingUsd: 6.00, totalEarnedUsd: 118.20, totalWithdrawnUsd: 87.70 }
-});
-const demoTasks = () => [
-  { id:'t_01', title:'Follow our Instagram page', reward:1.50, slots:100, remaining:34, instruction:'Follow @slglobaltasks and submit a screenshot of the following state.', status:'available' },
-  { id:'t_02', title:'Watch 60s YouTube ad', reward:0.40, slots:500, remaining:280, instruction:'Watch the full 60 second ad and upload a screen recording.', status:'available' },
-  { id:'t_03', title:'Sign up for newsletter', reward:2.00, slots:50, remaining:12, instruction:'Register with your email and upload the confirmation screenshot.', status:'available' },
-  { id:'t_04', title:'Install mobile app', reward:3.25, slots:75, remaining:8, instruction:'Install the app, open it once, and screenshot the home screen.', status:'available' },
-];
-const demoWithdrawals = () => ([
-  { id:'wd_201', amountUsd:10, method:'bkash', status:'approved', createdAt: Date.now()-86400000*2 },
-  { id:'wd_202', amountUsd:5,  method:'usdt',  status:'pending',  createdAt: Date.now()-3600000*4 },
-  { id:'wd_203', amountUsd:20, method:'nagad', status:'paid',     createdAt: Date.now()-86400000*10 },
-]);
-const demoLeaderboard = () => ([
-  { rank:1, name:'Sadia K.', earned:340, trust:96 },
-  { rank:2, name:'Rahim A.', earned:118, trust:82 },
-  { rank:3, name:'Tanvir H.', earned:112, trust:79 },
-  { rank:4, name:'Nadia R.', earned:97, trust:75 },
-  { rank:5, name:'Imran S.', earned:88, trust:71 },
-]);
-const demoNotifications = () => ([
-  { id:'n1', title:'Proof approved', body:'Your proof for "Follow Instagram" was approved. +$1.50', at: Date.now()-60000*30 },
-  { id:'n2', title:'Withdrawal paid', body:'$20 via Nagad has been paid.', at: Date.now()-3600000*8 },
-  { id:'n3', title:'New tasks added', body:'4 new tasks are now available.', at: Date.now()-3600000*20 },
-]);
-const demoAdminStats = () => ({
-  totalUsers: 12458, onlineUsers: 342, activeToday: 2087, superActive: 421,
-  daily:{ users:312, revenue:1240.50, withdrawals:640, aiApproved: 289, aiRejected: 23 },
-  weekly:{ users:1984, revenue:8720.00, withdrawals:4120, aiApproved: 1832, aiRejected: 152 },
-  monthly:{ users:7891, revenue:34200.00, withdrawals:18200, aiApproved: 7321, aiRejected: 570 },
-  revenue: 34200.00, withdrawPending: 12, withdrawPaid: 4231,
-  aiStats:{ autoApproved: 7321, autoRejected: 570, needsReview: 342, duplicateBlocked: 88 },
-  trend: [12,18,15,22,28,25,34],
-});
-const demoUsers = () => ([
-  { id:'u_1', name:'Rahim Ahmed', telegramId:1024, role:'user', trust:82, balance:24.50, status:'active' },
-  { id:'u_2', name:'Sadia Khan', telegramId:2048, role:'user', trust:96, balance:340.00, status:'active' },
-  { id:'u_3', name:'Tanvir H.', telegramId:4096, role:'user', trust:79, balance:112.00, status:'active' },
-  { id:'u_4', name:'Admin One', telegramId:1, role:'super_admin', trust:100, balance:0, status:'active' },
-]);
-const demoProofs = () => ([
-  { id:'p_1', user:'Rahim Ahmed', task:'Follow Instagram', verdict:'APPROVED', confidence:94, aiAt: Date.now()-60000*10 },
-  { id:'p_2', user:'Tanvir H.', task:'Install app', verdict:'NEEDS_REVIEW', confidence:58, aiAt: Date.now()-60000*40 },
-  { id:'p_3', user:'Sadia K.', task:'Watch ad', verdict:'REJECTED', confidence:87, aiAt: Date.now()-3600000 },
-]);
-const demoAudit = () => ([
-  { id:'a1', actor:'admin_1', action:'WITHDRAWAL_APPROVED', target:'wd_201', at: Date.now()-60000*5 },
-  { id:'a2', actor:'admin_1', action:'PROOF_OVERRIDE', target:'p_2', at: Date.now()-60000*12 },
-  { id:'a3', actor:'system', action:'TRUST_SCORE_BATCH', target:'batch_nightly', at: Date.now()-3600000*6 },
-]);
-
-/* ---------- Auth ---------- */
-function logout(){
-  localStorage.removeItem('slgt_token');
-  localStorage.removeItem('slgt_user');
-  state.token = null; state.user = null;
-  renderAuthGate();
-}
-
-async function loginTelegram(){
-  if (!state.tg || !state.tg.initData){
-    // dev fallback
-    const role = prompt('Demo role (user / admin):', 'user') || 'user';
-    state.token = 'demo_' + role;
-    state.user = { ...demoUser(), role: role === 'admin' ? 'super_admin' : 'user' };
-  } else {
-    state.tg.ready();
-    const res = await fetch(API + '/auth/telegram', {
-      method:'POST',
-      headers:{ 'Content-Type':'application/json' },
-      body: JSON.stringify({ initData: state.tg.initData })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Login failed');
-    state.token = data.token;
-    state.user = data.user;
-  }
-  localStorage.setItem('slgt_token', state.token);
-  localStorage.setItem('slgt_user', JSON.stringify(state.user));
-  boot();
-}
-
-/* ---------- Boot ---------- */
-async function boot(){
-  applyTheme();
-  if (!state.token || !state.user){
-    if (state.tg?.initData){
-      try { await loginTelegram(); return; } catch(e){ console.warn(e); }
-    }
-    // Show a minimal login gate
-    $('#boot').innerHTML = `
-      <div style="text-align:center">
-        <h2 style="margin:0 0 8px">SL Global Tasks</h2>
-        <p style="color:var(--muted);margin:0 0 16px">Sign in with Telegram to continue</p>
-        <button class="btn" id="tgLogin">Continue with Telegram</button>
-        <div style="margin-top:20px;font-size:12px;color:var(--muted)">
-          <a href="?demo=1">Preview demo mode</a>
+    <!-- Login -->
+    <div id="login-screen" class="screen hidden">
+      <div class="login-card glass">
+        <div class="logo">
+          <div class="logo-mark">SL</div>
+          <h1>SL Global <span class="verified">✓</span></h1>
         </div>
-      </div>`;
-    $('#tgLogin').onclick = () => loginTelegram();
-    return;
-  }
-
-  $('#boot').style.display = 'none';
-  $('#shell').classList.add('show');
-  buildNav();
-  $('#themeBtn').onclick = toggleTheme;
-  $('#langBtn').onclick = toggleLang;
-  $('#hamburger').onclick = () => $('#sidebar').classList.toggle('open');
-  $('#notifBtn').onclick = () => navigate('#/user/notifications');
-  window.addEventListener('hashchange', () => route());
-  route();
-}
-
-/* ---------- Theme / Lang ---------- */
-function applyTheme(){ document.documentElement.setAttribute('data-theme', state.theme); }
-function toggleTheme(){
-  state.theme = state.theme === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('slgt_theme', state.theme);
-  applyTheme();
-}
-function toggleLang(){
-  state.lang = state.lang === 'en' ? 'bn' : 'en';
-  localStorage.setItem('slgt_lang', state.lang);
-  $('#langBtn').textContent = state.lang.toUpperCase();
-  buildNav();
-  route();
-}
-
-/* ---------- Navigation ---------- */
-const USER_NAV = [
-  { label:'Main', items:[
-    ['dashboard', t('dashboard'), '🏠'],
-    ['profile', t('profile'), '👤'],
-    ['wallet', t('wallet'), '💳'],
-  ]},
-  { label:'Tasks', items:[
-    ['tasks', t('tasks'), '📋'],
-    ['active', t('active'), '⏳'],
-    ['completed', t('completed'), '✅'],
-    ['history', t('history'), '📜'],
-    ['files', t('files'), '📁'],
-  ]},
-  { label:'Earnings', items:[
-    ['withdraw', t('withdraw'), '💸'],
-    ['withdraw-history', t('withdrawHistory'), '🧾'],
-    ['referrals', t('referrals'), '🎁'],
-    ['leaderboard', t('leaderboard'), '🏆'],
-  ]},
-  { label:'Account', items:[
-    ['notifications', t('notifications'), '🔔'],
-    ['support', t('support'), '🎧'],
-    ['settings', t('settings'), '⚙️'],
-  ]},
-];
-
-const ADMIN_NAV = [
-  { label:'Admin', items:[
-    ['admin/dashboard', t('overview'), '📊'],
-    ['admin/users', t('users'), '👥'],
-    ['admin/tasks', t('taskMgmt'), '📋'],
-  ]},
-  { label:'Moderation', items:[
-    ['admin/proofs', t('proofs'), '🖼️'],
-    ['admin/ai-review', t('aiReview'), '🤖'],
-    ['admin/withdrawals', t('withdrawals'), '💸'],
-  ]},
-  { label:'Insights', items:[
-    ['admin/analytics', t('analytics'), '📈'],
-    ['admin/online', t('onlineUsers'), '🟢'],
-    ['admin/audit', t('audit'), '🗂️'],
-  ]},
-  { label:'Operations', items:[
-    ['admin/broadcast', t('broadcast'), '📢'],
-    ['admin/banners', t('banners'), '🖼️'],
-    ['admin/settings', t('adminSettings'), '⚙️'],
-  ]},
-];
-
-function isAdmin(){ return ['admin','super_admin'].includes(state.user?.role); }
-
-function buildNav(){
-  const nav = $('#nav');
-  nav.innerHTML = '';
-
-  const roleSwitch = document.createElement('div');
-  roleSwitch.className = 'nav-group';
-  roleSwitch.innerHTML = `
-    <div class="nav-label">${isAdmin() ? 'Admin' : 'User'}</div>
-    <a href="#/${isAdmin() ? 'admin/dashboard' : 'user/dashboard'}" class="active">
-      <span class="ico">${isAdmin() ? '👑' : '🏠'}</span>
-      ${isAdmin() ? t('adminPanel') : t('userPanel')}
-    </a>`;
-  nav.appendChild(roleSwitch);
-
-  const groups = isAdmin() ? ADMIN_NAV : USER_NAV;
-  groups.forEach(g => {
-    const el = document.createElement('div');
-    el.className = 'nav-group';
-    el.innerHTML = `<div class="nav-label">${esc(g.label)}</div>`;
-    g.items.forEach(([slug, label, ico]) => {
-      const href = isAdmin() ? `#/${slug}` : `#/user/${slug}`;
-      const a = document.createElement('a');
-      a.href = href;
-      a.dataset.slug = isAdmin() ? slug : `user/${slug}`;
-      a.innerHTML = `<span class="ico">${ico}</span>${esc(label)}`;
-      el.appendChild(a);
-    });
-    nav.appendChild(el);
-  });
-
-  $('#sidebarFooter').innerHTML = `
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-      <div class="avatar">${(state.user?.name||'U')[0]}</div>
-      <div style="flex:1;overflow:hidden">
-        <div style="color:var(--text);font-weight:600;font-size:13px">${esc(state.user?.name||'User')}</div>
-        <div style="font-size:11px">${esc(state.user?.role||'user')} · Trust ${state.user?.trustScore||0}</div>
+        <p class="subtitle">Complete tasks • Earn rewards • Grow your wallet</p>
+        <button id="btn-telegram-login" class="btn btn-glow btn-lg">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.161c-.18.717-1.05 4.99-1.484 6.623-.184.692-.545 1.037-.9 1.063-.77.056-1.354-.508-2.1-.996-.738-.48-1.156-.778-1.873-1.246-.83-.54-.292-.837.181-1.321.124-.127 2.274-2.084 2.316-2.261.005-.022.01-.104-.04-.147-.05-.044-.124-.029-.177-.017-.076.017-1.28.813-3.615 2.388-.342.235-.652.35-.93.344-.306-.007-.895-.173-1.333-.315-.537-.174-.964-.266-.927-.561.019-.153.288-.31.807-.472 3.195-1.39 5.326-2.306 6.393-2.75 3.04-1.261 3.674-1.48 4.087-1.488.09-.002.293.021.424.128.11.09.14.211.155.296.014.085.032.28.018.433z"/></svg>
+          Login with Telegram
+        </button>
+        <p class="login-hint">Secure login via Telegram</p>
+        <div id="dev-login" class="dev-login hidden">
+          <p class="dev-label">Dev Mode</p>
+          <button id="btn-dev-login" class="btn btn-ghost">Continue as User</button>
+          <button id="btn-dev-admin" class="btn btn-ghost">Continue as Admin</button>
+        </div>
       </div>
     </div>
-    <button class="btn ghost sm" style="width:100%" id="logoutBtn">${t('logout')}</button>`;
-  $('#logoutBtn').onclick = logout;
-  $('#userAvatar').textContent = (state.user?.name||'U')[0].toUpperCase();
-}
 
-function navigate(hash){
-  location.hash = hash;
-  $('#sidebar').classList.remove('open');
-}
-
-function route(){
-  const hash = location.hash.replace(/^#\/?/, '') || (isAdmin() ? 'admin/dashboard' : 'user/dashboard');
-  state.route = hash;
-  $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.slug === hash));
-  const label = hash.split('/').slice(1).join(' → ') || hash;
-  $('#pageTitle').textContent = label.replace(/-/g,' ').replace(/\b\w/g, c => c.toUpperCase());
-
-  const [scope, view] = hash.includes('/') ? hash.split('/') : [hash, 'dashboard'];
-  const key = scope === 'admin' ? `admin:${view}` : `user:${view}`;
-  const render = VIEWS[key] || VIEWS.user.dashboard;
-  const container = $('#app');
-  container.innerHTML = '<div class="empty"><div class="spinner" style="margin:auto"></div></div>';
-  Promise.resolve(render()).then(html => {
-    container.innerHTML = html;
-    const after = AFTER[key];
-    if (after) after();
-  }).catch(err => {
-    container.innerHTML = `<div class="card"><h3>Error</h3><div>${esc(err.message)}</div></div>`;
-  });
-}
-
-/* =========================================================================
-   REUSABLE COMPONENTS
-   ========================================================================= */
-const card = (title, body, extra='') => `
-  <div class="card">
-    ${title ? `<h3>${esc(title)}</h3>` : ''}
-    <div>${body}</div>
-    ${extra}
-  </div>`;
-
-const statCard = (label, value, sub='') => `
-  <div class="card">
-    <h3>${esc(label)}</h3>
-    <div class="stat">${value}</div>
-    ${sub ? `<div class="sub">${esc(sub)}</div>` : ''}
-  </div>`;
-
-const table = (cols, rows, renderRow) => `
-  <div class="table-wrap"><table>
-    <thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>
-    <tbody>
-      ${rows.length
-        ? rows.map(renderRow).join('')
-        : `<tr><td colspan="${cols.length}"><div class="empty">No records</div></td></tr>`}
-    </tbody>
-  </table></div>`;
-
-const statusTag = (s) => {
-  const map = { approved:'green', paid:'green', active:'green', APPwROVED:'green',
-    pending:'amber', 'in_progress':'amber', NEEDS_REVIEW:'amber', requested:'amber',
-    rejected:'red', REJECTED:'red', banned:'red', failed:'red',
-    APPROVED:'green', completed:'blue', available:'blue' };
-  return `<span class="tag ${map[s] || 'gray'}">${esc(s)}</span>`;
-};
-
-/* =========================================================================
-   VIEWS
-   ========================================================================= */
-const VIEWS = { user:{}, admin:{} };
-const AFTER = {};
-
-/* ---------- USER: Dashboard ---------- */
-VIEWS.user.dashboard = async () => {
-  const me = await api('/me');
-  const w = me.wallet || {};
-  return `
-    <div class="grid grid-4">
-      ${statCard(t('availableBalance'), money(w.availableUsd))}
-      ${statCard(t('pendingBalance'), money(w.pendingUsd))}
-      ${statCard(t('totalEarned'), money(w.totalEarnedUsd))}
-      ${statCard(t('trustScore'), (me.trustScore||0) + ' / 100')}
-    </div>
-    <div class="grid grid-2 mt-16">
-      ${card('Quick Actions', `
-        <div class="row gap-8">
-          <button class="btn" onclick="location.hash='#/user/tasks'">Browse Tasks</button>
-          <button class="btn ghost" onclick="location.hash='#/user/withdraw'">${t('withdrawNow')}</button>
-          <button class="btn ghost" onclick="location.hash='#/user/referrals'">Invite Friends</button>
-        </div>`) }
-      ${card('Weekly Progress', `
-        <div class="bar-chart">
-          ${[40,55,30,70,85,60,90].map((h,i)=>`<div class="bar" style="height:${h}%"><span>${['M','T','W','T','F','S','S'][i]}</span></div>`).join('')}
-        </div>`) }
-    </div>
-    <div class="grid grid-2 mt-16">
-      ${card('Recent Notifications', `<div id="recentNotifs"><div class="empty">Loading…</div></div>`)}
-      ${card('Top Performers', `<div id="miniLeaderboard"><div class="empty">Loading…</div></div>`)}
-    </div>`;
-};
-AFTER['user:dashboard'] = async () => {
-  const [{items: notifs}, {items: leaders}] = await Promise.all([
-    api('/notifications'), api('/leaderboard')
-  ]);
-  $('#recentNotifs').innerHTML = notifs.slice(0,3).map(n=>`
-    <div style="padding:10px 0;border-bottom:1px solid var(--border)">
-      <div style="font-weight:600">${esc(n.title)}</div>
-      <div class="sub">${esc(n.body)}</div>
-    </div>`).join('') || '<div class="empty">No notifications</div>';
-  $('#miniLeaderboard').innerHTML = leaders.slice(0,5).map(l=>`
-    <div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
-      <div>#${l.rank} ${esc(l.name)}</div>
-      <div>${money(l.earned)} · <span class="sub">Trust ${l.trust}</span></div>
-    </div>`).join('');
-};
-
-/* ---------- USER: Profile ---------- */
-VIEWS.user.profile = async () => {
-  const me = await api('/me');
-  return `
-    <div class="grid grid-2">
-      ${card('Profile', `
-        <div class="row" style="margin-bottom:16px">
-          <div class="avatar" style="width:56px;height:56px;font-size:20px;border:none">${(me.name||'U')[0]}</div>
-          <div>
-            <div style="font-size:18px;font-weight:700">${esc(me.name||'User')}</div>
-            <div class="sub">@${esc(me.username||'—')} · Telegram ID ${me.telegramId}</div>
+    <!-- Main App -->
+    <div id="main-app" class="screen hidden">
+      <!-- Header -->
+      <header class="app-header">
+        <div class="header-left">
+          <span class="brand">SL Global <span class="verified">✓</span></span>
+          <span class="welcome-text" id="welcome-text">Welcome back</span>
+        </div>
+        <div class="header-right">
+          <button id="btn-theme" class="icon-btn" aria-label="Theme">☀</button>
+          <button id="btn-notifications" class="icon-btn badge-wrap" aria-label="Notifications">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="notif-badge" class="badge hidden">0</span>
+          </button>
+          <div id="role-switcher" class="role-switcher hidden">
+            <button id="btn-switch-view" class="btn btn-sm btn-ghost">Admin</button>
           </div>
+          <button id="btn-close-hint" class="icon-btn header-close" aria-label="Close">✕</button>
         </div>
-        <div class="field"><label>Role</label><div>${statusTag(me.role)}</div></div>
-        <div class="field"><label>${t('trustScore')}</label>
-          <div class="progress"><div class="bar" style="width:${me.trustScore||0}%"></div></div>
-          <div class="hint">${me.trustScore||0} / 100</div>
-        </div>
-        <button class="btn">Save Changes</button>`)}
-      ${card('Account Settings', `
-        <div class="field"><label>Display Name</label><input value="${esc(me.name||'')}" disabled></div>
-        <div class="field"><label>Language</label><select disabled><option>${state.lang.toUpperCase()}</option></select></div>
-        <div class="field"><label>Theme</label><select disabled><option>${state.theme}</option></select></div>
-        <div class="hint">Profile is linked to your Telegram account.</div>`)}
-    </div>`;
-};
+      </header>
 
-/* ---------- USER: Wallet ---------- */
-VIEWS.user.wallet = async () => {
-  const w = await api('/wallet');
-  const {items: hist} = await api('/withdrawals');
-  return `
-    <div class="grid grid-4">
-      ${statCard('Available', money(w.availableUsd))}
-      ${statCard('Pending', money(w.pendingUsd))}
-      ${statCard('Total Earned', money(w.totalEarnedUsd))}
-      ${statCard('Total Withdrawn', money(w.totalWithdrawnUsd))}
+      <!-- Content -->
+      <main id="content" class="content"></main>
+
+      <!-- Bottom Nav (User) -->
+      <nav id="bottom-nav" class="bottom-nav">
+        <a href="#dashboard" class="nav-item active" data-page="dashboard">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+          <span>Home</span>
+        </a>
+        <a href="#tasks" class="nav-item" data-page="tasks">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/><path d="M9 12h6M9 16h6"/></svg>
+          <span>Tasks</span>
+        </a>
+        <a href="#wallet" class="nav-item" data-page="wallet">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20M16 14h2"/></svg>
+          <span>Wallet</span>
+        </a>
+        <a href="#team" class="nav-item" data-page="team">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+          <span>Team</span>
+        </a>
+        <a href="#profile" class="nav-item" data-page="profile">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Profile</span>
+        </a>
+      </nav>
+
+      <!-- Bottom Nav (Admin) -->
+      <nav id="bottom-nav-admin" class="bottom-nav hidden">
+        <a href="#admin-dashboard" class="nav-item active" data-page="admin-dashboard">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a href="#admin-users" class="nav-item" data-page="admin-users">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+          <span>Users</span>
+        </a>
+        <a href="#admin-tasks" class="nav-item" data-page="admin-tasks">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><path d="M9 12h6"/></svg>
+          <span>Tasks</span>
+        </a>
+        <a href="#admin-proofs" class="nav-item" data-page="admin-proofs">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          <span>Proofs</span>
+        </a>
+        <a href="#admin-withdraws" class="nav-item" data-page="admin-withdraws">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+          <span>Withdraw</span>
+        </a>
+      </nav>
     </div>
-    <div class="grid grid-2 mt-16">
-      ${card('Actions', `
-        <div class="row gap-8">
-          <button class="btn" onclick="location.hash='#/user/withdraw'">${t('requestWithdraw')}</button>
-          <button class="btn ghost" onclick="location.hash='#/user/withdraw-history'">History</button>
-        </div>`)}
-      ${card('Recent Transactions', `<div class="table-wrap" id="recentTx"></div>`)}
-    </div>`;
-};
-AFTER['user:wallet'] = async () => {
-  const {items} = await api('/withdrawals');
-  $('#recentTx').innerHTML = table(
-    ['ID','Amount','Method','Status','Date'],
-    items.slice(0,5),
-    r => `<tr>
-      <td>${esc(r.id)}</td>
-      <td>${money(r.amountUsd)}</td>
-      <td>${esc(r.method)}</td>
-      <td>${statusTag(r.status)}</td>
-      <td>${dt(r.createdAt)}</td>
-    </tr>`
-  );
-};
 
-/* ---------- USER: Tasks ---------- */
-VIEWS.user.tasks = async () => {
-  const {items} = await api('/tasks');
-  return `
-    <div class="grid grid-3">
-      ${items.map(tk => `
-        <div class="card">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px">
-            <span class="tag blue">${money(tk.reward)}</span>
-            <span class="sub">${tk.remaining}/${tk.slots} left</span>
-          </div>
-          <div style="font-weight:700;margin-bottom:8px">${esc(tk.title)}</div>
-          <div class="sub" style="margin-bottom:14px">${esc(tk.instruction)}</div>
-          <button class="btn" onclick="openSubmit('${tk.id}')">Start Task</button>
-        </div>`).join('')}
-    </div>`;
-};
-window.openSubmit = (taskId) => openModal(`
-  <h2>${t('submitProof')}</h2>
-  <div class="field">
-    <label>Task</label>
-    <input value="${esc(taskId)}" disabled>
-  </div>
-  <div class="field">
-    <label>Description / Claim</label>
-    <textarea rows="3" id="claimInput" placeholder="Explain what you did…"></textarea>
-  </div>
-  <div class="dropzone" id="dropzone">${t('dragDrop')}</div>
-  <input type="file" id="fileInput" multiple accept="image/*,video/*" hidden>
-  <div id="fileList"></div>
-  <div class="mt-16 row" style="justify-content:flex-end">
-    <button class="btn ghost" onclick="closeModal()">Cancel</button>
-    <button class="btn" id="submitProofBtn">${t('submitProof')}</button>
-  </div>
-`);
-AFTER['user:tasks'] = () => {};
+    <div id="toast-container" class="toast-container"></div>
 
-/* ---------- USER: Active / Completed / History ---------- */
-const taskList = (title, endpoint) => async () => {
-  const {items} = await api(endpoint);
-  return card(title, items.length ? `
-    <div class="grid grid-2">
-      ${items.map(tk => `
-        <div class="card" style="background:var(--surface-2)">
-          <div class="row" style="justify-content:space-between">
-            <strong>${esc(tk.title)}</strong>
-            ${statusTag(tk.status || 'active')}
-          </div>
-          <div class="sub mt-16">${esc(tk.instruction)}</div>
-          <div class="row mt-16" style="justify-content:space-between">
-            <span class="tag green">${money(tk.reward)}</span>
-            <button class="btn ghost sm" onclick="openSubmit('${tk.id}')">Submit Proof</button>
-          </div>
-        </div>`).join('')}
-    </div>` : '<div class="empty">No tasks here yet</div>');
-};
-VIEWS.user.active = taskList(t('active'), '/tasks/active');
-VIEWS.user.completed = taskList(t('completed'), '/tasks/completed');
-VIEWS.user.history = async () => {
-  const {items} = await api('/tasks/completed');
-  return card(t('history'), table(
-    ['Task','Reward','Status','Completed'],
-    items,
-    r => `<tr><td>${esc(r.title)}</td><td>${money(r.reward)}</td><td>${statusTag('approved')}</td><td>${dt(r.completedAt||Date.now())}</td></tr>`
-  ));
-};
-
-/* ---------- USER: Files ---------- */
-VIEWS.user.files = async () => {
-  const {items} = await api('/files').catch(()=>({items:[]}));
-  const files = items.length ? items : [
-    { id:'f1', name:'proof-1.jpg', size: 243000, type:'image/jpeg', url:'#' },
-    { id:'f2', name:'proof-2.mp4', size: 4820000, type:'video/mp4', url:'#' },
-  ];
-  return card(t('files'), `
-    <div class="dropzone" id="uploadZone">${t('dragDrop')}</div>
-    <input type="file" id="uploadInput" multiple accept="image/*,video/*" hidden>
-    <div class="progress mt-16"><div class="bar" id="uploadProgress"></div></div>
-    <div id="uploadedList">
-      ${files.map(f => `
-        <div class="file-item">
-          ${f.type?.startsWith('image')
-            ? `<img src="${esc(f.url)}" alt="">`
-            : `<div class="avatar" style="width:44px;height:44px;border-radius:8px">▶</div>`}
-          <div style="flex:1;overflow:hidden">
-            <div style="font-weight:600;font-size:13px">${esc(f.name)}</div>
-            <div class="sub">${(f.size/1024).toFixed(1)} KB · ${esc(f.type||'file')}</div>
-          </div>
-          <a class="btn ghost sm" href="${esc(f.url)}" download>Download</a>
-        </div>`).join('')}
-    </div>`);
-};
-AFTER['user:files'] = () => {
-  const zone = $('#uploadZone'), input = $('#uploadInput'), bar = $('#uploadProgress');
-  zone.onclick = () => input.click();
-  input.onchange = () => uploadFiles(input.files, bar);
-  zone.ondragover = e => { e.preventDefault(); zone.classList.add('drag'); };
-  zone.ondragleave = () => zone.classList.remove('drag');
-  zone.ondrop = e => { e.preventDefault(); zone.classList.remove('drag'); uploadFiles(e.dataTransfer.files, bar); };
-};
-
-function uploadFiles(files, barEl){
-  [...files].forEach((file, idx) => {
-    const item = document.createElement('div');
-    item.className = 'file-item';
-    item.innerHTML = `
-      ${file.type.startsWith('image') ? `<img id="prev_${idx}">` : `<video id="prev_${idx}" muted></video>`}
-      <div style="flex:1;overflow:hidden">
-        <div style="font-weight:600;font-size:13px">${esc(file.name)}</div>
-        <div class="sub" id="status_${idx}">Uploading…</div>
-        <div class="progress"><div class="bar" id="bar_${idx}"></div></div>
-      </div>`;
-    $('#uploadedList').prepend(item);
-
-    const url = URL.createObjectURL(file);
-    const prev = document.getElementById('prev_' + idx);
-    if (prev.tagName === 'IMG') prev.src = url; else { prev.src = url; prev.controls = true; }
-
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', API + '/uploads');
-    if (state.token) xhr.setRequestHeader('Authorization','Bearer ' + state.token);
-    xhr.upload.onprogress = e => {
-      if (e.lengthComputable){
-        const pct = (e.loaded/e.total)*100;
-        document.getElementById('bar_'+idx).style.width = pct + '%';
-      }
-    };
-    xhr.onload = () => {
-      document.getElementById('status_'+idx).textContent =
-        xhr.status < 400 ? 'Uploaded · ' + (file.size/1024).toFixed(1) + ' KB' : 'Failed';
-    };
-    xhr.onerror = () => document.getElementById('status_'+idx).textContent = 'Network error';
-    const fd = new FormData(); fd.append('file', file);
-    xhr.send(fd);
-  });
-}
-
-/* ---------- USER: Withdraw ---------- */
-VIEWS.user.withdraw = async () => {
-  const w = await api('/wallet');
-  return `
-    <div class="grid grid-2">
-      ${card(t('requestWithdraw'), `
-        <div class="field"><label>Amount (USD)</label>
-          <input id="wdAmount" type="number" min="1" step="0.01" placeholder="10.00" value="10.00">
-          <div class="hint">Available: ${money(w.availableUsd)} · Minimum: $5</div>
+    <div id="modal" class="modal hidden">
+      <div class="modal-backdrop"></div>
+      <div class="modal-content glass">
+        <div class="modal-header">
+          <h3 id="modal-title">Modal</h3>
+          <button id="modal-close" class="icon-btn">✕</button>
         </div>
-        <div class="field"><label>Method</label>
-          <select id="wdMethod">
-            <option value="bkash">bKash (BDT)</option>
-            <option value="nagad">Nagad (BDT)</option>
-            <option value="binance">Binance Pay (USDT)</option>
-            <option value="usdt">USDT (TRC20)</option>
-          </select>
-        </div>
-        <div class="field"><label>Destination Account</label>
-          <input id="wdDest" placeholder="Enter account / wallet address">
-        </div>
-        <button class="btn" id="wdSubmit">Submit Request</button>
-      `)}
-      ${card('Notes', `
-        <ul style="color:var(--muted);font-size:13px;line-height:1.7;padding-left:18px;margin:0">
-          <li>Withdrawals are reviewed within 24 hours.</li>
-          <li>Minimum withdrawal is $5.00.</li>
-          <li>bKash / Nagad are converted to BDT at the current rate.</li>
-          <li>USDT uses TRC20 network to reduce fees.</li>
-          <li>Trust score below 40 may require manual review.</li>
-        </ul>`)}
-    </div>`;
-};
-AFTER['user:withdraw'] = () => {
-  $('#wdSubmit').onclick = async () => {
-    try {
-      await api('/withdrawals', { method:'POST', body: JSON.stringify({
-        amountUsd: Number($('#wdAmount').value),
-        method: $('#wdMethod').value,
-        destination: $('#wdDest').value
-      })});
-      toast('Withdrawal requested', 'success');
-      route();
-    } catch(e){ toast(e.message, 'error'); }
-  };
-};
-
-VIEWS.user['withdraw-history'] = async () => {
-  const {items} = await api('/withdrawals');
-  return card(t('withdrawHistory'), table(
-    ['ID','Amount','Method','Status','Date'],
-    items,
-    r => `<tr><td>${esc(r.id)}</td><td>${money(r.amountUsd)}</td><td>${esc(r.method)}</td><td>${statusTag(r.status)}</td><td>${dt(r.createdAt)}</td></tr>`
-  ));
-};
-
-/* ---------- USER: Referrals ---------- */
-VIEWS.user.referrals = async () => {
-  const link = `https://t.me/SLGlobalTasksBot?start=ref_${state.user?.telegramId||''}`;
-  return `
-    <div class="grid grid-2">
-      ${card('Your Referral Link', `
-        <div class="field"><input readonly value="${esc(link)}" id="refLink"></div>
-        <button class="btn" id="copyRef">Copy Link</button>`)}
-      ${card('Referral Stats', `
-        <div class="grid grid-2">
-          ${statCard('Invited', '12')}
-          ${statCard('Earned', money(6.40))}
-        </div>`)}
-    </div>`;
-};
-AFTER['user:referrals'] = () => {
-  $('#copyRef').onclick = () => {
-    navigator.clipboard.writeText($('#refLink').value);
-    toast('Copied to clipboard', 'success');
-  };
-};
-
-/* ---------- USER: Leaderboard ---------- */
-VIEWS.user.leaderboard = async () => {
-  const {items} = await api('/leaderboard');
-  return card(t('leaderboard'), table(
-    ['Rank','User','Earnings','Trust'],
-    items,
-    r => `<tr>
-      <td>#${r.rank}</td>
-      <td>${esc(r.name)}</td>
-      <td>${money(r.earned)}</td>
-      <td>${r.trust}</td>
-    </tr>`
-  ));
-};
-
-/* ---------- USER: Notifications ---------- */
-VIEWS.user.notifications = async () => {
-  const {items} = await api('/notifications');
-  return card(t('notifications'), items.length ? items.map(n => `
-    <div style="padding:14px 0;border-bottom:1px solid var(--border)">
-      <div class="row" style="justify-content:space-between">
-        <strong>${esc(n.title)}</strong>
-        <span class="sub">${dt(n.at)}</span>
-      </div>
-      <div class="sub mt-16">${esc(n.body)}</div>
-    </div>`).join('') : '<div class="empty">No notifications yet</div>');
-};
-
-/* ---------- USER: Support ---------- */
-VIEWS.user.support = async () => `
-  ${card('New Ticket', `
-    <div class="field"><label>Subject</label><input id="tkSubj" placeholder="Brief subject"></div>
-    <div class="field"><label>Description</label><textarea id="tkBody" rows="5" placeholder="Explain your issue…"></textarea></div>
-    <button class="btn" id="tkSubmit">Submit Ticket</button>`)}
-  <div class="mt-16">${card('My Tickets', '<div class="empty">No open tickets</div>')}</div>
-`;
-AFTER['user:support'] = () => {
-  $('#tkSubmit').onclick = async () => {
-    try {
-      await api('/support', { method:'POST', body: JSON.stringify({
-        subject: $('#tkSubj').value, body: $('#tkBody').value
-      })});
-      toast('Ticket submitted', 'success');
-    } catch(e){ toast(e.message, 'error'); }
-  };
-};
-
-/* ---------- USER: Settings ---------- */
-VIEWS.user.settings = async () => `
-  <div class="grid grid-2">
-    ${card('Preferences', `
-      <div class="field"><label>Theme</label>
-        <select id="setTheme">
-          <option value="dark" ${state.theme==='dark'?'selected':''}>Dark</option>
-          <option value="light" ${state.theme==='light'?'selected':''}>Light</option>
-        </select>
-      </div>
-      <div class="field"><label>Language</label>
-        <select id="setLang">
-          <option value="en" ${state.lang==='en'?'selected':''}>English</option>
-          <option value="bn" ${state.lang==='bn'?'selected':''}>বাংলা</option>
-        </select>
-      </div>`)}
-    ${card('Security', `
-      <div class="hint" style="margin-bottom:12px">Your account is protected by Telegram authentication.</div>
-      <button class="btn ghost" onclick="logout()">Sign Out</button>`)}
-  </div>
-`;
-AFTER['user:settings'] = () => {
-  $('#setTheme').onchange = e => { state.theme = e.target.value; localStorage.setItem('slgt_theme', state.theme); applyTheme(); };
-  $('#setLang').onchange = e => { state.lang = e.target.value; localStorage.setItem('slgt_lang', state.lang); buildNav(); route(); };
-};
-
-/* =========================================================================
-   ADMIN VIEWS
-   ========================================================================= */
-VIEWS.admin.dashboard = async () => {
-  const s = await api('/admin/stats');
-  return `
-    <div class="grid grid-4">
-      ${statCard('Total Users', s.totalUsers.toLocaleString(), '+312 today')}
-      ${statCard('Online Now', s.onlineUsers, 'Live')}
-      ${statCard('Active Today', s.activeToday.toLocaleString(), '')}
-      ${statCard('Super Active', s.superActive.toLocaleString(), '30d')}
-    </div>
-    <div class="grid grid-3 mt-16">
-      ${statCard('Revenue (Monthly)', money(s.revenue), '+12.4%')}
-      ${statCard('Withdraw Pending', s.withdrawPending, 'Requires review')}
-      ${statCard('Withdraw Paid', s.withdrawPaid.toLocaleString(), 'All-time')}
-    </div>
-    <div class="grid grid-2 mt-16">
-      ${card('7-Day Signups', `
-        <div class="bar-chart">
-          ${s.trend.map((h,i)=>`<div class="bar" style="height:${h*3}%"><span>${['M','T','W','T','F','S','S'][i]}</span></div>`).join('')}
-        </div>`)}
-      ${card('AI Activity', `
-        <div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
-          <span>Auto-approved</span><strong>${s.aiStats.autoApproved}</strong>
-        </div>
-        <div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
-          <span>Auto-rejected</span><strong style="color:var(--danger)">${s.aiStats.autoRejected}</strong>
-        </div>
-        <div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
-          <span>Needs review</span><strong style="color:var(--warn)">${s.aiStats.needsReview}</strong>
-        </div>
-        <div class="row" style="justify-content:space-between;padding:8px 0">
-          <span>Duplicate blocked</span><strong style="color:var(--danger)">${s.aiStats.duplicateBlocked}</strong>
-        </div>`)}
-    </div>`;
-};
-
-VIEWS.admin.users = async () => {
-  const {items} = await api('/admin/users');
-  return card(t('users'), table(
-    ['User','Telegram ID','Role','Trust','Balance','Status','Actions'],
-    items,
-    r => `<tr>
-      <td>${esc(r.name)}</td>
-      <td>${r.telegramId}</td>
-      <td>${statusTag(r.role === 'user' ? 'active' : 'blue')} ${esc(r.role)}</td>
-      <td>${r.trust}</td>
-      <td>${money(r.balance)}</td>
-      <td>${statusTag(r.status)}</td>
-      <td>
-        <button class="btn ghost sm">View</button>
-        <button class="btn ghost sm">Ban</button>
-      </td>
-    </tr>`
-  ));
-};
-
-VIEWS.admin.tasks = async () => {
-  const {items} = await api('/tasks');
-  return card(t('taskMgmt'), `
-    <div class="row" style="justify-content:space-between;margin-bottom:14px">
-      <span class="sub">${items.length} active tasks</span>
-      <button class="btn" onclick="toast('Task creation form','info')">+ New Task</button>
-    </div>
-    ${table(
-      ['Title','Reward','Slots','Remaining','Actions'],
-      items,
-      r => `<tr>
-        <td>${esc(r.title)}</td>
-        <td>${money(r.reward)}</td>
-        <td>${r.slots}</td>
-        <td>${r.remaining}</td>
-        <td>
-          <button class="btn ghost sm">Edit</button>
-          <button class="btn ghost sm">Pause</button>
-        </td>
-      </tr>`
-    )}`);
-};
-
-VIEWS.admin.proofs = async () => {
-  const {items} = await api('/admin/proofs');
-  return card(t('proofs'), table(
-    ['User','Task','AI Verdict','Confidence','Actions'],
-    items,
-    r => `<tr>
-      <td>${esc(r.user)}</td>
-      <td>${esc(r.task)}</td>
-      <td>${statusTag(r.verdict)}</td>
-      <td>${r.confidence}%</td>
-      <td>
-        <button class="btn success sm" onclick="toast('Approved','success')">Approve</button>
-        <button class="btn danger sm" onclick="toast('Rejected','error')">Reject</button>
-      </td>
-    </tr>`
-  ));
-};
-
-VIEWS.admin['ai-review'] = async () => {
-  const s = await api('/admin/stats');
-  return `
-    <div class="grid grid-4">
-      ${statCard('Auto-approved', s.aiStats.autoApproved)}
-      ${statCard('Auto-rejected', s.aiStats.autoRejected)}
-      ${statCard('Needs review', s.aiStats.needsReview)}
-      ${statCard('Duplicates blocked', s.aiStats.duplicateBlocked)}
-    </div>
-    <div class="mt-16">${card('Pending AI Review', '<div class="empty">No proofs pending human review</div>')}</div>`;
-};
-
-VIEWS.admin.withdrawals = async () => {
-  const {items} = await api('/admin/withdrawals');
-  return card(t('withdrawals'), table(
-    ['ID','Amount','Method','Status','Date','Actions'],
-    items,
-    r => `<tr>
-      <td>${esc(r.id)}</td>
-      <td>${money(r.amountUsd)}</td>
-      <td>${esc(r.method)}</td>
-      <td>${statusTag(r.status)}</td>
-      <td>${dt(r.createdAt)}</td>
-      <td>
-        <button class="btn success sm">Approve</button>
-        <button class="btn danger sm">Reject</button>
-      </td>
-    </tr>`
-  ));
-};
-
-VIEWS.admin.analytics = async () => {
-  const s = await api('/admin/stats');
-  return `
-    <div class="grid grid-3">
-      ${card('Daily', `
-        <div class="stat sm">${s.daily.users} new users</div>
-        <div class="sub">Revenue: ${money(s.daily.revenue)}</div>
-        <div class="sub">AI: ${s.daily.aiApproved} approved / ${s.daily.aiRejected} rejected</div>`)}
-      ${card('Weekly', `
-        <div class="stat sm">${s.weekly.users} new users</div>
-        <div class="sub">Revenue: ${money(s.weekly.revenue)}</div>
-        <div class="sub">AI: ${s.weekly.aiApproved} approved / ${s.weekly.aiRejected} rejected</div>`)}
-      ${card('Monthly', `
-        <div class="stat sm">${s.monthly.users} new users</div>
-        <div class="sub">Revenue: ${money(s.monthly.revenue)}</div>
-        <div class="sub">AI: ${s.monthly.aiApproved} approved / ${s.monthly.aiRejected} rejected</div>`)}
-    </div>
-    <div class="mt-16">${card('Signup Trend', `
-      <div class="bar-chart">
-        ${s.trend.map((h,i)=>`<div class="bar" style="height:${h*3}%"><span>${['M','T','W','T','F','S','S'][i]}</span></div>`).join('')}
-      </div>`)}</div>`;
-};
-
-VIEWS.admin.online = async () => {
-  const s = await api('/admin/stats');
-  return `
-    <div class="grid grid-3">
-      ${statCard('Online Now', s.onlineUsers, 'Live sessions')}
-      ${statCard('Active (24h)', s.activeToday.toLocaleString(), '')}
-      ${statCard('Super Active (30d)', s.superActive.toLocaleString(), '')}
-    </div>
-    <div class="mt-16">${card('Top Online Users', `
-      <div class="empty">User activity feed loads from realtime API</div>`)}</div>`;
-};
-
-VIEWS.admin.broadcast = async () => card(t('broadcast'), `
-  <div class="field"><label>Title</label><input id="bcTitle" placeholder="Notification title"></div>
-  <div class="field"><label>Message</label><textarea id="bcBody" rows="4" placeholder="Message to all users…"></textarea></div>
-  <div class="field"><label>Audience</label>
-    <select id="bcAudience">
-      <option value="all">All users</option>
-      <option value="active">Active users</option>
-      <option value="super">Super active users</option>
-      <option value="trusted">Trust score ≥ 80</option>
-    </select>
-  </div>
-  <button class="btn" id="bcSend">Send Broadcast</button>
-`);
-AFTER['admin:broadcast'] = () => {
-  $('#bcSend').onclick = async () => {
-    try {
-      await api('/admin/broadcast', { method:'POST', body: JSON.stringify({
-        title: $('#bcTitle').value, body: $('#bcBody').value, audience: $('#bcAudience').value
-      })});
-      toast('Broadcast queued', 'success');
-    } catch(e){ toast(e.message, 'error'); }
-  };
-};
-
-VIEWS.admin.banners = async () => card(t('banners'), `
-  <div class="dropzone" id="bannerUpload">Upload banner image</div>
-  <input type="file" id="bannerFile" accept="image/*" hidden>
-  <div class="grid grid-2 mt-16">
-    ${[1,2].map(i => `
-      <div class="card" style="background:var(--surface-2)">
-        <div style="height:120px;background:linear-gradient(135deg,var(--accent),var(--accent-2));border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:700">
-          Banner ${i}
-        </div>
-        <div class="row mt-16" style="justify-content:space-between">
-          <span class="sub">Active</span>
-          <button class="btn ghost sm">Delete</button>
-        </div>
-      </div>`).join('')}
-  </div>
-`);
-AFTER['admin:banners'] = () => {
-  $('#bannerUpload').onclick = () => $('#bannerFile').click();
-  $('#bannerFile').onchange = () => toast('Banner uploaded', 'success');
-};
-
-VIEWS.admin.audit = async () => {
-  const {items} = await api('/admin/audit');
-  return card(t('audit'), table(
-    ['Actor','Action','Target','When'],
-    items,
-    r => `<tr>
-      <td>${esc(r.actor)}</td>
-      <td><span class="tag blue">${esc(r.action)}</span></td>
-      <td>${esc(r.target)}</td>
-      <td>${dt(r.at)}</td>
-    </tr>`
-  ));
-};
-
-VIEWS.admin.settings = async () => card(t('adminSettings'), `
-  <div class="grid grid-2">
-    <div>
-      <div class="field"><label>Platform Name</label><input value="SL Global Tasks"></div>
-      <div class="field"><label>Minimum Withdrawal (USD)</label><input type="number" value="5"></div>
-      <div class="field"><label>Withdrawal Fee (%)</label><input type="number" value="0"></div>
-      <div class="field"><label>AI Auto-Approve Threshold</label><input type="number" value="85"></div>
-      <div class="field"><label>Trust Score Auto-Ban Below</label><input type="number" value="20"></div>
-    </div>
-    <div>
-      <div class="field"><label>Gemini Model</label>
-        <select><option>gemini-3-pro-preview</option><option>gemini-3-flash</option></select>
-      </div>
-      <div class="field"><label>Telegram Bot Token</label><input type="password" value="••••••••••"></div>
-      <div class="field"><label>Maintenance Mode</label>
-        <select><option>Off</option><option>On</option></select>
+        <div id="modal-body" class="modal-body"></div>
       </div>
     </div>
   </div>
-  <button class="btn" onclick="toast('Settings saved','success')">Save Settings</button>
-`);
-
-/* =========================================================================
-   MODAL / COMPONENTS
-   ========================================================================= */
-function openModal(html){
-  $('#modalRoot').innerHTML = `<div class="modal" onclick="if(event.target===this)closeModal()">
-    <div class="panel">${html}</div>
-  </div>`;
-  if ($('#dropzone')) initDropzone();
-}
-window.closeModal = () => $('#modalRoot').innerHTML = '';
-
-function initDropzone(){
-  const zone = $('#dropzone'), input = $('#fileInput'), list = $('#fileList');
-  zone.onclick = () => input.click();
-  input.onchange = () => renderFiles(input.files, list);
-  zone.ondragover = e => { e.preventDefault(); zone.classList.add('drag'); };
-  zone.ondragleave = () => zone.classList.remove('drag');
-  zone.ondrop = e => { e.preventDefault(); zone.classList.remove('drag'); renderFiles(e.dataTransfer.files, list); };
-
-  $('#submitProofBtn').onclick = async () => {
-    try {
-      await api('/proofs', { method:'POST', body: JSON.stringify({
-        claim: $('#claimInput').value,
-        files: [...(input.files||[])].map(f => f.name)
-      })});
-      toast('Proof submitted for AI verification', 'success');
-      closeModal();
-    } catch(e){ toast(e.message, 'error'); }
-  };
-}
-
-function renderFiles(files, container){
-  container.innerHTML = '';
-  [...files].forEach(f => {
-    const el = document.createElement('div');
-    el.className = 'file-item';
-    const url = URL.createObjectURL(f);
-    const isImg = f.type.startsWith('image');
-    el.innerHTML = `
-      ${isImg
-        ? `<img src="${url}">`
-        : `<video src="${url}" muted controls></video>`}
-      <div style="flex:1;overflow:hidden">
-        <div style="font-weight:600;font-size:13px">${esc(f.name)}</div>
-        <div class="sub">${(f.size/1024).toFixed(1)} KB · ${esc(f.type)}</div>
-      </div>`;
-    container.appendChild(el);
-  });
-}
-
-/* =========================================================================
-   STARTUP
-   ========================================================================= */
-window.addEventListener('DOMContentLoaded', () => {
-  $('#langBtn').textContent = state.lang.toUpperCase();
-  applyTheme();
-  if (DEMO && !state.user) {
-    state.user = { ...demoUser(), role: new URLSearchParams(location.search).get('role') === 'admin' ? 'super_admin' : 'user' };
-    state.token = 'demo_token';
-  }
-  if (DEMO && state.user){
-    $('#boot').style.display = 'none';
-    $('#shell').classList.add('show');
-    buildNav();
-    $('#themeBtn').onclick = toggleTheme;
-    $('#langBtn').onclick = toggleLang;
-    $('#hamburger').onclick = () => $('#sidebar').classList.toggle('open');
-    window.addEventListener('hashchange', () => route());
-    route();
-  } else {
-    boot();
-  }
-});
-</script>
+  <script src="/app.js"></script>
 </body>
- </html>
+</html>
