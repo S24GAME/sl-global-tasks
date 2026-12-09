@@ -1,0 +1,46 @@
+{
+  "name": "sl-global-tasks",
+  "version": "2.0.0",
+  "description": "SL Global Tasks - Telegram Bot + Mini App microtask platform",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js",
+    "lint": "echo 'No linter configured'"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "telegram",
+    "mini-app",
+    "tasks",
+    "firebase",
+    "express"
+  ],
+  "author": "SL Global Tasks",
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-rate-limit": "^7.4.0",
+    "firebase-admin": "^12.5.0",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "uuid": "^10.0.0",
+    "express-validator": "^7.2.0",
+    "morgan": "^1.10.0",
+    "compression": "^1.7.4",
+    "node-telegram-bot-api": "^0.66.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.4"
+  },
+  "optionalDependencies": {
+    "sharp": "^0.33.5"
+  },
+  "packageManager": "npm@10.8.2"
+}
