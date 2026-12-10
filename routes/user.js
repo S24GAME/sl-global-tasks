@@ -8,7 +8,7 @@ router.use(authenticate);
 router.get('/dashboard', userController.getDashboard);
 router.get('/profile', userController.getProfile);
 router.put('/settings', userController.updateSettings);
-router.get('/referral', userController.getReferralInfo);
+router.get('/referral', userController.getReferral);
 router.post('/referral', userController.applyReferral);
 
 router.get('/faq', (req, res) => {
