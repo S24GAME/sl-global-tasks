@@ -1,13 +1,14 @@
 /**
  * Upload page renderer for the classic-script frontend.
- * Loaded before app.js so the navigation table can safely reference it.
+ * Publish the renderer explicitly on window for compatibility with the
+ * navigation table in app.js and avoid relying on script-local scope.
  */
-async function renderUploads() {
+window.renderUploads = async function renderUploads() {
   const content = document.getElementById('content');
   if (!content) return;
 
-  const escapeHtml = typeof esc === 'function'
-    ? esc
+  const escapeHtml = typeof window.esc === 'function'
+    ? window.esc
     : value => String(value ?? '').replace(/[&<>"']/g, char => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[char]));
@@ -58,12 +59,14 @@ async function renderUploads() {
         (file.url.startsWith('/') || /^https:\/\//i.test(file.url)) ? file.url : '';
       const name = escapeHtml(file.originalName || file.name || 'Uploaded file');
       const fileType = escapeHtml(file.type || file.mimetype || 'file');
+      const fileSize = typeof window.formatSize === 'function' ? window.formatSize(file.size) : '';
+      const fileDate = typeof window.formatDate === 'function' ? window.formatDate(file.createdAt) : '';
       const previewMarkup = file.type === 'image' && url
         ? `<img src="${escapeHtml(url)}" alt="${name}" loading="lazy" style="max-width:100%;max-height:180px;border-radius:10px;margin-top:0.5rem" />`
         : '';
       return `<article class="task-card">
         <h3>${name}</h3>
-        <p class="muted small">${fileType} · ${escapeHtml(typeof formatSize === 'function' ? formatSize(file.size) : '')} · ${escapeHtml(typeof formatDate === 'function' ? formatDate(file.createdAt) : '')}</p>
+        <p class="muted small">${fileType} · ${escapeHtml(fileSize)} · ${escapeHtml(fileDate)}</p>
         ${previewMarkup}
         ${url ? `<a class="btn btn-sm btn-outline-cyan" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:0.5rem">Open file</a>` : ''}
       </article>`;
@@ -72,26 +75,28 @@ async function renderUploads() {
 
   const loadFiles = async () => {
     try {
-      const response = await fetch('/api/upload/my', {
-        headers: state?.token ? { Authorization: `Bearer ${state.token}` } : {}
-      });
+      const headers = window.state?.token
+        ? { Authorization: `Bearer ${window.state.token}` }
+        : {};
+      const response = await fetch('/api/upload/my', { headers });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.success === false) {
         throw new Error(result.message || `Unable to load uploads (${response.status})`);
       }
       renderFileList(result.data || []);
     } catch (error) {
-      // Uploads should remain usable even if listing is temporarily unavailable.
-      if (list) list.innerHTML = `<div class="empty-inline">Your files could not be loaded. You can still try uploading a file.</div>`;
+      if (list) list.innerHTML = '<div class="empty-inline">Your files could not be loaded. You can still try uploading a file.</div>';
       if (message) message.textContent = error.message || 'Uploads are temporarily unavailable.';
     }
   };
 
   input?.addEventListener('change', () => {
     const files = Array.from(input.files || []);
-    if (preview) preview.textContent = files.length
-      ? files.map(file => `${file.name} (${typeof formatSize === 'function' ? formatSize(file.size) : file.size + ' B'})`).join(', ')
-      : 'No files selected';
+    if (preview) {
+      preview.textContent = files.length
+        ? files.map(file => `${file.name} (${typeof window.formatSize === 'function' ? window.formatSize(file.size) : `${file.size} B`})`).join(', ')
+        : 'No files selected';
+    }
   });
 
   form?.addEventListener('submit', async event => {
@@ -102,14 +107,16 @@ async function renderUploads() {
       return;
     }
 
-    submit.disabled = true;
+    if (submit) submit.disabled = true;
     if (message) message.textContent = 'Uploading…';
     try {
       const formData = new FormData();
       const multiple = files.length > 1;
       files.forEach(file => formData.append(multiple ? 'files' : 'file', file));
       formData.append('category', document.getElementById('uploads-category')?.value || 'general');
-      const headers = state?.token ? { Authorization: `Bearer ${state.token}` } : {};
+      const headers = window.state?.token
+        ? { Authorization: `Bearer ${window.state.token}` }
+        : {};
       const response = await fetch(`/api/upload${multiple ? '/multiple' : ''}`, {
         method: 'POST',
         headers,
@@ -124,14 +131,14 @@ async function renderUploads() {
       form.reset();
       if (preview) preview.textContent = 'No files selected';
       await loadFiles();
-      if (typeof toast === 'function') toast('Upload complete', 'success');
+      if (typeof window.toast === 'function') window.toast('Upload complete', 'success');
     } catch (error) {
       if (message) message.textContent = error.message || 'Upload failed. Please try again.';
-      if (typeof toast === 'function') toast(error.message || 'Upload failed', 'error');
+      if (typeof window.toast === 'function') window.toast(error.message || 'Upload failed', 'error');
     } finally {
       if (submit) submit.disabled = false;
     }
   });
 
   await loadFiles();
-}
+};
