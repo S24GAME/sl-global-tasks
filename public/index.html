@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="SL Global - Complete tasks, earn rewards" />
+  <meta name="theme-color" content="#0a0a1a" />
+  <title>SL Global</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="loading-screen" class="loading-screen">
+      <div class="spinner"></div>
+      <p>Loading SL Global...</p>
+    </div>
+
+    <div id="login-screen" class="screen hidden">
+      <div class="login-card glass">
+        <div class="logo">
+          <div class="logo-mark">SL</div>
+          <h1>SL Global <span class="verified">✓</span></h1>
+        </div>
+        <p class="subtitle">Complete tasks • Earn rewards • Grow your wallet</p>
+        <button id="btn-telegram-login" class="btn btn-glow btn-lg">
+          Login with Telegram
+        </button>
+        <p class="login-hint">Secure login via Telegram</p>
+        <div id="dev-login" class="dev-login hidden">
+          <p class="dev-label">Dev Mode</p>
+          <button id="btn-dev-login" class="btn btn-ghost">Continue as User</button>
+          <button id="btn-dev-admin" class="btn btn-ghost">Continue as Admin</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="main-app" class="screen hidden">
+      <header class="app-header">
+        <div class="header-left">
+          <span class="brand">SL Global <span class="verified">✓</span></span>
+          <span class="welcome-text" id="welcome-text">Welcome back</span>
+        </div>
+        <div class="header-right">
+          <button id="btn-theme" class="icon-btn" aria-label="Theme">☀</button>
+          <button id="btn-notifications" class="icon-btn badge-wrap" aria-label="Notifications">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="notif-badge" class="badge hidden">0</span>
+          </button>
+          <div id="role-switcher" class="role-switcher hidden">
+            <button id="btn-switch-view" class="btn btn-sm btn-ghost">Admin</button>
+          </div>
+        </div>
+      </header>
+
+      <main id="content" class="content"></main>
+
+      <nav id="bottom-nav" class="bottom-nav">
+        <a href="#dashboard" class="nav-item active" data-page="dashboard"><span>Home</span></a>
+        <a href="#tasks" class="nav-item" data-page="tasks"><span>Tasks</span></a>
+        <a href="#wallet" class="nav-item" data-page="wallet"><span>Wallet</span></a>
+        <a href="#team" class="nav-item" data-page="team"><span>Team</span></a>
+        <a href="#profile" class="nav-item" data-page="profile"><span>Profile</span></a>
+      </nav>
+
+      <nav id="bottom-nav-admin" class="bottom-nav hidden">
+        <a href="#admin-dashboard" class="nav-item active" data-page="admin-dashboard"><span>Dashboard</span></a>
+        <a href="#admin-users" class="nav-item" data-page="admin-users"><span>Users</span></a>
+        <a href="#admin-tasks" class="nav-item" data-page="admin-tasks"><span>Tasks</span></a>
+        <a href="#admin-proofs" class="nav-item" data-page="admin-proofs"><span>Proofs</span></a>
+        <a href="#admin-withdraws" class="nav-item" data-page="admin-withdraws"><span>Withdraw</span></a>
+      </nav>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <div id="modal" class="modal hidden">
+      <div class="modal-backdrop"></div>
+      <div class="modal-content glass">
+        <div class="modal-header">
+          <h3 id="modal-title">Modal</h3>
+          <button id="modal-close" class="icon-btn">✕</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
