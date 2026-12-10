@@ -1,147 +1,122 @@
 const crypto = require('crypto');
 const config = require('../config');
 
-/**
- * Verify Telegram Login Widget / WebApp data
- * https://core.telegram.org/widgets/login#checking-authorization
- */
+const MAX_AUTH_AGE_SECONDS = Number.parseInt(process.env.TELEGRAM_AUTH_MAX_AGE_SECONDS || '86400', 10);
+const FUTURE_CLOCK_SKEW_SECONDS = 30;
+
+function failure(error) {
+  return { valid: false, error };
+}
+
+function getBotToken() {
+  return config.telegram.botToken;
+}
+
+function isFreshAuthDate(value) {
+  if (!/^\d+$/.test(String(value || ''))) return false;
+  const authDate = Number(value);
+  if (!Number.isSafeInteger(authDate)) return false;
+  const now = Math.floor(Date.now() / 1000);
+  return authDate <= now + FUTURE_CLOCK_SKEW_SECONDS && now - authDate <= MAX_AUTH_AGE_SECONDS;
+}
+
+function safeHashEqual(expectedHex, receivedHex) {
+  if (typeof receivedHex !== 'string' || !/^[a-f0-9]{64}$/i.test(receivedHex)) return false;
+  const expected = Buffer.from(expectedHex, 'hex');
+  const received = Buffer.from(receivedHex, 'hex');
+  return expected.length === received.length && crypto.timingSafeEqual(expected, received);
+}
+
+/** Verify Telegram Login Widget data according to its official HMAC scheme. */
 function verifyTelegramAuth(authData) {
-  if (!authData || typeof authData !== 'object') {
-    return { valid: false, error: 'Invalid auth data' };
+  if (!authData || typeof authData !== 'object' || Array.isArray(authData)) {
+    return failure('Missing or invalid authData');
   }
 
   const { hash, ...data } = authData;
+  if (!hash) return failure('Missing Telegram hash');
+  if (!data.id) return failure('Missing Telegram user ID');
+  if (!isFreshAuthDate(data.auth_date)) return failure('Telegram auth data is expired or has an invalid auth_date');
 
-  // Development bypass
-  if (process.env.NODE_ENV !== 'production' && (hash === 'dev' || !process.env.TELEGRAM_BOT_TOKEN) && data.id) {
-    return { valid: true, user: normalizeTelegramUser(data), warning: 'Dev mode Telegram verification' };
+  const botToken = getBotToken();
+  if (!botToken) return failure('Telegram bot token is not configured');
+
+  const fields = Object.keys(data).sort();
+  if (fields.some(key => data[key] == null || typeof data[key] === 'object')) {
+    return failure('Invalid Telegram auth fields');
   }
-  if (!hash) {
-    return { valid: false, error: 'Missing hash' };
-  }
-
-  const botToken = config.telegram.botToken;
-  if (!botToken) {
-    // In development without token, accept if id is present
-    if (process.env.NODE_ENV !== 'production' && data.id) {
-      return { valid: true, user: normalizeTelegramUser(data), warning: 'Telegram verification skipped (no bot token)' };
-    }
-    return { valid: false, error: 'Bot token not configured' };
-  }
-
-  // Check auth_date is not too old (24 hours)
-  const authDate = parseInt(data.auth_date, 10);
-  if (authDate) {
-    const now = Math.floor(Date.now() / 1000);
-    if (now - authDate > 86400) {
-      return { valid: false, error: 'Auth data expired' };
-    }
-  }
-
-  // Build data-check-string
-  const checkArr = Object.keys(data)
-    .sort()
-    .map(key => `${key}=${data[key]}`);
-  const dataCheckString = checkArr.join('\n');
-
-  // secret_key = SHA256(bot_token)
+  const dataCheckString = fields.map(key => `${key}=${data[key]}`).join('\n');
   const secretKey = crypto.createHash('sha256').update(botToken).digest();
+  const expectedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+  if (!safeHashEqual(expectedHash, hash)) return failure('Invalid Telegram signature');
 
-  // HMAC-SHA256
-  const calculatedHash = crypto
-    .createHmac('sha256', secretKey)
-    .update(dataCheckString)
-    .digest('hex');
-
-  if (calculatedHash !== hash) {
-    return { valid: false, error: 'Invalid hash' };
-  }
-
-  return { valid: true, user: normalizeTelegramUser(data) };
+  const user = normalizeTelegramUser(data);
+  if (!user) return failure('Invalid Telegram user data');
+  return { valid: true, user };
 }
 
-/**
- * Verify Telegram WebApp initData
- */
+/** Verify Telegram Mini App initData. Never trust initDataUnsafe for authentication. */
 function verifyTelegramWebApp(initData) {
-  if (!initData || typeof initData !== 'string') {
-    return { valid: false, error: 'Invalid initData' };
-  }
+  if (typeof initData !== 'string' || !initData.trim()) return failure('Missing Telegram initData');
 
-  const botToken = config.telegram.botToken;
-  if (!botToken) {
-    if (process.env.NODE_ENV !== 'production') {
-      try {
-        const params = new URLSearchParams(initData);
-        const userStr = params.get('user');
-        if (userStr) {
-          const user = JSON.parse(userStr);
-          return { valid: true, user: normalizeTelegramUser(user), warning: 'WebApp verification skipped' };
-        }
-      } catch (e) {}
-    }
-    return { valid: false, error: 'Bot token not configured' };
-  }
+  const botToken = getBotToken();
+  if (!botToken) return failure('Telegram bot token is not configured');
 
-  const params = new URLSearchParams(initData);
-  const hash = params.get('hash');
-  if (!hash) {
-    return { valid: false, error: 'Missing hash' };
-  }
-
-  params.delete('hash');
-  const dataCheckArr = [];
-  for (const [key, value] of params.entries()) {
-    dataCheckArr.push(`${key}=${value}`);
-  }
-  dataCheckArr.sort();
-  const dataCheckString = dataCheckArr.join('\n');
-
-  // WebApp uses HMAC with secret_key = HMAC_SHA256(bot_token, "WebAppData")
-  const secretKey = crypto
-    .createHmac('sha256', 'WebAppData')
-    .update(botToken)
-    .digest();
-
-  const calculatedHash = crypto
-    .createHmac('sha256', secretKey)
-    .update(dataCheckString)
-    .digest('hex');
-
-  if (calculatedHash !== hash) {
-    return { valid: false, error: 'Invalid WebApp hash' };
-  }
-
-  // Check auth_date
-  const authDate = parseInt(params.get('auth_date'), 10);
-  if (authDate) {
-    const now = Math.floor(Date.now() / 1000);
-    if (now - authDate > 86400) {
-      return { valid: false, error: 'WebApp data expired' };
-    }
-  }
-
-  let user = null;
+  let params;
   try {
-    const userStr = params.get('user');
-    if (userStr) user = normalizeTelegramUser(JSON.parse(userStr));
-  } catch (e) {
-    return { valid: false, error: 'Invalid user data' };
+    params = new URLSearchParams(initData);
+  } catch (error) {
+    return failure('Malformed Telegram initData');
   }
 
+  const allEntries = [...params.entries()];
+  const hashes = params.getAll('hash');
+  if (hashes.length !== 1 || !hashes[0]) return failure('Missing or duplicate Telegram hash');
+  if (new Set(allEntries.map(([key]) => key)).size !== allEntries.length) {
+    return failure('Duplicate Telegram initData fields');
+  }
+
+  const receivedHash = hashes[0];
+  params.delete('hash');
+  const dataCheckString = [...params.entries()]
+    .sort(([keyA], [keyB]) => keyA.localeCompare(keyB))
+    .map(([key, value]) => `${key}=${value}`)
+    .join('\n');
+  const secretKey = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
+  const expectedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+  if (!safeHashEqual(expectedHash, receivedHash)) return failure('Invalid Telegram initData signature');
+
+  const authDate = params.get('auth_date');
+  if (!isFreshAuthDate(authDate)) return failure('Telegram initData is expired or has an invalid auth_date');
+
+  const userValue = params.get('user');
+  if (!userValue) return failure('Telegram initData does not contain a user');
+
+  let rawUser;
+  try {
+    rawUser = JSON.parse(userValue);
+  } catch (error) {
+    return failure('Telegram initData contains invalid user data');
+  }
+  const user = normalizeTelegramUser(rawUser);
+  if (!user) return failure('Telegram initData contains invalid user data');
   return { valid: true, user };
 }
 
 function normalizeTelegramUser(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const id = String(data.id ?? '');
+  if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) return null;
+
   return {
-    telegramId: String(data.id),
-    firstName: data.first_name || '',
-    lastName: data.last_name || '',
-    username: data.username || '',
-    photoUrl: data.photo_url || '',
-    languageCode: data.language_code || 'en',
-    isPremium: !!data.is_premium,
-    allowsWriteToPm: !!data.allows_write_to_pm
+    telegramId: id,
+    firstName: typeof data.first_name === 'string' ? data.first_name : '',
+    lastName: typeof data.last_name === 'string' ? data.last_name : '',
+    username: typeof data.username === 'string' ? data.username : '',
+    photoUrl: typeof (data.photo_url || data.photoUrl) === 'string' ? (data.photo_url || data.photoUrl) : '',
+    languageCode: typeof (data.language_code || data.languageCode) === 'string' ? (data.language_code || data.languageCode) : 'en',
+    isPremium: Boolean(data.is_premium ?? data.isPremium),
+    allowsWriteToPm: Boolean(data.allows_write_to_pm ?? data.allowsWriteToPm)
   };
 }
 

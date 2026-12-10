@@ -1,15 +1,19 @@
 try { require('dotenv').config(); } catch (e) {}
 
+const isProduction = process.env.NODE_ENV === 'production';
+
 module.exports = {
   port: process.env.PORT || 3000,
   nodeEnv: process.env.NODE_ENV || 'development',
   baseUrl: process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`,
   jwt: {
-    secret: process.env.JWT_SECRET || 'dev_secret_change_me_in_production_sl_global_tasks',
+    // Never use a predictable fallback in production. Set JWT_SECRET in Render.
+    secret: process.env.JWT_SECRET || (isProduction ? '' : 'dev_secret_change_me_in_production_sl_global_tasks'),
     expiresIn: process.env.JWT_EXPIRES_IN || '7d'
   },
   telegram: {
-    botToken: process.env.TELEGRAM_BOT_TOKEN || '',
+    // BOT_TOKEN is retained as an alias for deployments using that variable name.
+    botToken: process.env.TELEGRAM_BOT_TOKEN || process.env.BOT_TOKEN || '',
     botUsername: process.env.TELEGRAM_BOT_USERNAME || ''
   },
   webAppUrl: process.env.WEBAPP_URL || process.env.BASE_URL || '',
