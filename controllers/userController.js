@@ -32,6 +32,33 @@ async function getProfile(req, res) {
   }
 }
 
+async function updateSettings(req, res) {
+  try {
+    const allowed = {};
+
+    if (req.body.firstName !== undefined) {
+      allowed.firstName = sanitizeString(req.body.firstName, 100);
+    }
+    if (req.body.lastName !== undefined) {
+      allowed.lastName = sanitizeString(req.body.lastName, 100);
+    }
+    if (req.body.languageCode !== undefined) {
+      allowed.languageCode = sanitizeString(req.body.languageCode, 10);
+    }
+
+    if (Object.keys(allowed).length === 0) {
+      return errorResponse(res, 'No valid settings provided', 400);
+    }
+
+    const user = await User.update(req.user.id, allowed);
+    if (!user) return errorResponse(res, 'User not found', 404);
+
+    return successResponse(res, user, 'Settings updated');
+  } catch (err) {
+    return errorResponse(res, err.message, 500);
+  }
+}
+
 async function getReferral(req, res) {
   try {
     const user = await User.findById(req.user.id);
@@ -63,4 +90,4 @@ async function applyReferral(req, res) {
   }
 }
 
-module.exports = { getDashboard, getProfile, getReferral, applyReferral };
+module.exports = { getDashboard, getProfile, updateSettings, getReferral, applyReferral };
