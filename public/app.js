@@ -234,6 +234,16 @@ async function loadNotifications() {
   } catch (e) {}
 }
 
+// Honor & Trust level badge (mirrors backend services/scoreService.js)
+function levelBadge(trust) {
+  const t = Number(trust ?? 50);
+  if (t >= 90) return '👑 Diamond';
+  if (t >= 75) return '💎 Platinum';
+  if (t >= 50) return '🥇 Gold';
+  if (t >= 25) return '🥈 Silver';
+  return '🥉 Bronze';
+}
+
 // ========== PAGE RENDERERS ==========
 
 async function renderUserDashboard() {
@@ -260,6 +270,8 @@ async function renderUserDashboard() {
       <div class="balance-label">Balance</div>
       <div class="balance-amount">$${bal.toFixed(2)}</div>
       <div class="balance-meta">
+        <span class="chip">${levelBadge(trust)}</span>
+        <span class="chip">Honor ${stats.honorScore ?? user.honorScore ?? 100}</span>
         <span class="chip">Trust score ${trust}</span>
         <span class="chip">Total $${totalEarned.toFixed(2)}</span>
       </div>
@@ -573,7 +585,7 @@ async function renderLeaderboard() {
             <div class="lb-rank">#${u.rank}</div>
             <div class="lb-info">
               <div class="lb-name">${esc(u.username)}</div>
-              <div class="lb-stats">$${((u.totalEarned)||0).toFixed(2)} · Trust ${u.trustScore||0}</div>
+              <div class="lb-stats">$${((u.totalEarned)||0).toFixed(2)} · ${u.levelBadge || levelBadge(u.trustScore)} · Honor ${u.honorScore ?? 100} · Trust ${u.trustScore ?? 50}</div>
             </div>
           </div>`).join('')}
       </div>`;
@@ -599,7 +611,9 @@ async function renderProfile() {
       <div class="profile-id">${esc(u.telegramId || '—')}</div>
       <div class="stats-row three" style="margin-top:1rem;margin-bottom:0">
         <div class="stat-pill flat"><div class="value">$${(u.wallet?.totalEarned||0).toFixed(2)}</div><div class="label">Earned</div></div>
-        <div class="stat-pill flat"><div class="value">${u.trustScore||50}</div><div class="label">Trust score</div></div>
+        <div class="stat-pill flat"><div class="value">${u.honorScore ?? 100}</div><div class="label">Honor score</div></div>
+        <div class="stat-pill flat"><div class="value">${u.trustScore ?? 50}</div><div class="label">Trust score</div></div>
+        <div class="stat-pill flat"><div class="value">${levelBadge(u.trustScore)}</div><div class="label">Level</div></div>
         <div class="stat-pill flat"><div class="value">${u.completedTasks||0}</div><div class="label">Tasks done</div></div>
       </div>
     </div>
