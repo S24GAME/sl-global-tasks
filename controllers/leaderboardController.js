@@ -1,6 +1,7 @@
 const cache = require('../utils/cache');
 const User = require('../models/User');
 const { successResponse, errorResponse } = require('../utils/helpers');
+const { levelFor } = require('../services/scoreService');
 
 async function getLeaderboard(req, res) {
   try {
@@ -13,7 +14,9 @@ async function getLeaderboard(req, res) {
     else sorted = [...users].sort((a, b) => (b.trustScore || 0) - (a.trustScore || 0));
     const board = sorted.slice(0, 50).map((u, i) => ({
       rank: i + 1, id: u.id, username: u.username || u.firstName || 'Anonymous',
-      trustScore: u.trustScore || 0, completedTasks: u.completedTasks || 0, totalEarned: u.wallet?.totalEarned || 0
+      trustScore: u.trustScore ?? 50, honorScore: u.honorScore ?? 100,
+      userLevel: levelFor(u.trustScore ?? 50).name, levelBadge: levelFor(u.trustScore ?? 50).badge,
+      completedTasks: u.completedTasks || 0, totalEarned: u.wallet?.totalEarned || 0
     }));
     return successResponse(res, board);
   } catch (err) { return errorResponse(res, err.message, 500); }
