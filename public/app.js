@@ -613,8 +613,15 @@ async function renderProfile() {
         <div class="stat-pill flat"><div class="value">$${(u.wallet?.totalEarned||0).toFixed(2)}</div><div class="label">Earned</div></div>
         <div class="stat-pill flat"><div class="value">${u.honorScore ?? 100}</div><div class="label">Honor score</div></div>
         <div class="stat-pill flat"><div class="value">${u.trustScore ?? 50}</div><div class="label">Trust score</div></div>
-        <div class="stat-pill flat"><div class="value">${levelBadge(u.trustScore)}</div><div class="label">Level</div></div>
+        <div class="stat-pill flat"><div class="value" style="font-size:1rem;white-space:nowrap">${levelBadge(u.trustScore)}</div><div class="label">Level</div></div>
         <div class="stat-pill flat"><div class="value">${u.completedTasks||0}</div><div class="label">Tasks done</div></div>
+        <div class="stat-pill flat"><div class="value" style="font-size:1rem">${(u.honorScore ?? 100) >= 90 ? '⭐ VIP' : (u.suspensionStatus === 'suspended' ? '⛔ Suspended' : '✅ Active')}</div><div class="label">Status</div></div>
+      </div>
+      <div style="margin-top:0.9rem">
+        <div class="muted small" style="display:flex;justify-content:space-between"><span>⭐ Honor</span><span>${u.honorScore ?? 100}/100</span></div>
+        <div class="score-bar"><i style="width:${Math.max(0, Math.min(100, u.honorScore ?? 100))}%"></i></div>
+        <div class="muted small" style="display:flex;justify-content:space-between;margin-top:0.5rem"><span>🤝 Trust</span><span>${u.trustScore ?? 50}/100</span></div>
+        <div class="score-bar"><i style="width:${Math.max(0, Math.min(100, u.trustScore ?? 50))}%"></i></div>
       </div>
     </div>
     <div class="card">
