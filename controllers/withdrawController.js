@@ -2,12 +2,15 @@ const Withdraw = require('../models/Withdraw');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const { successResponse, errorResponse, sanitizeString } = require('../utils/helpers');
+const scoreService = require('../services/scoreService');
 
 async function requestWithdraw(req, res) {
   try {
     const amount = parseFloat(req.body.amount);
     if (!amount || amount < 1) return errorResponse(res, 'Minimum withdraw is $1', 400);
     const user = await User.findById(req.user.id);
+    const scores = await scoreService.publicView(user);
+    if (!scores.restrictions.canWithdraw) return errorResponse(res, 'Honor Score below 20 or account suspended: withdrawals are locked', 403);
     if ((user.wallet?.balance || 0) < amount) return errorResponse(res, 'Insufficient balance', 400);
     await User.updateWallet(req.user.id, -amount, 'withdraw');
     const w = await Withdraw.create({ userId: req.user.id, amount, method: req.body.method || 'manual', details: req.body.details || {} });
