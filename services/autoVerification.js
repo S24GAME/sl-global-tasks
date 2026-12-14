@@ -8,6 +8,7 @@ const { verifyProof, detectSpam, detectFraud } = require('./aiVerification');
 const { callGemini } = require('./gemini');
 const User = require('../models/User');
 const Task = require('../models/Task');
+const scoreService = require('./scoreService');
 
 const AUTO_APPROVE_THRESHOLD = 78;
 const REJECT_THRESHOLD = 35;
@@ -80,7 +81,11 @@ async function runAutoVerification({ userTask, task, user, proofUrl, proofText, 
   } else if (score < REJECT_THRESHOLD || flags.includes('invalid')) {
     status = 'rejected';
     result = 'Rejected';
-  } else if (score >= AUTO_APPROVE_THRESHOLD && fraud.risk < 0.45 && !spam.isSpam) {
+  } else if ((user?.honorScore ?? 100) < 40) {
+    status = 'needs_review';
+    result = 'Needs Manual Review';
+    flags.push('honor_below_40');
+  } else if (score >= ((user?.honorScore ?? 0) >= 90 ? AUTO_APPROVE_THRESHOLD - 8 : AUTO_APPROVE_THRESHOLD) && fraud.risk < 0.45 && !spam.isSpam) {
     status = 'auto_approved';
     result = 'Auto Approved';
   } else {
@@ -157,7 +162,7 @@ async function applyVerificationResult(userTaskId, verification) {
           verifiedProofs: (user.verifiedProofs || 0) + 1,
           aiScore: score
         });
-        await User.refreshTrustScore(reviewed.userId);
+        await scoreService.applyEvent(reviewed.userId, 'task_approved');
       }
     }
     return { ...reviewed, rewardCredited: reward, verification };
@@ -175,7 +180,9 @@ async function applyVerificationResult(userTaskId, verification) {
       };
       if (status === 'fraud') updates.fraudFlags = (user.fraudFlags || 0) + 1;
       await User.update(reviewed.userId, updates);
-      await User.refreshTrustScore(reviewed.userId);
+      const event = status === 'fraud' ? 'fraud_confirmed'
+        : status === 'duplicate' ? 'duplicate_submission' : 'task_rejected';
+      await scoreService.applyEvent(reviewed.userId, event);
     }
     return { ...reviewed, verification };
   }
