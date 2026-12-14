@@ -4,6 +4,7 @@ const AuditLog = require('../models/AuditLog');
 const { verifyProof } = require('../services/aiVerification');
 const { runAutoVerification, applyVerificationResult } = require('../services/autoVerification');
 const { successResponse, errorResponse, sanitizeString } = require('../utils/helpers');
+const scoreService = require('../services/scoreService');
 
 async function listAvailable(req, res) {
   try {
@@ -63,6 +64,11 @@ async function createTask(req, res) {
   try {
     const { title, reward } = req.body;
     if (!title || reward == null) return errorResponse(res, 'Title and reward required', 400);
+    const poster = await User.findById(req.user.id);
+    const posterScores = poster ? await scoreService.publicView(poster) : null;
+    if (posterScores && !posterScores.restrictions.canPostJobs) {
+      return errorResponse(res, 'Honor Score below 20 or account suspended: cannot post new jobs', 403);
+    }
     const task = await Task.create({ ...req.body, createdBy: req.user.id });
     return successResponse(res, task, 'Task created', 201);
   } catch (err) {
@@ -113,7 +119,7 @@ async function reviewProof(req, res) {
         const user = await User.findById(result.userId);
         if (user) {
           await User.update(result.userId, { completedTasks: (user.completedTasks || 0) + 1, verifiedProofs: (user.verifiedProofs || 0) + 1 });
-          await User.refreshTrustScore(result.userId);
+          await scoreService.applyEvent(result.userId, 'task_approved', { actorId: req.user.id, actorRole: 'admin' });
         }
       }
       result.rewardCredited = reward;
@@ -121,7 +127,7 @@ async function reviewProof(req, res) {
       const user = await User.findById(result.userId);
       if (user) {
         await User.update(result.userId, { rejectedProofs: (user.rejectedProofs || 0) + 1 });
-        await User.refreshTrustScore(result.userId);
+        await scoreService.applyEvent(result.userId, 'task_rejected', { actorId: req.user.id, actorRole: 'admin' });
       }
     }
     await AuditLog.create({ action: `proof_${decision}`, actorId: req.user.id, actorRole: 'admin', targetType: 'user_task', targetId: userTaskId, details: { notes }, ip: req.ip });
