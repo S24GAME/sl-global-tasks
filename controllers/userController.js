@@ -2,6 +2,7 @@ const User = require('../models/User');
 const Task = require('../models/Task');
 const { successResponse, errorResponse, sanitizeString } = require('../utils/helpers');
 const config = require('../config');
+const scoreService = require('../services/scoreService');
 
 async function getDashboard(req, res) {
   try {
@@ -12,7 +13,9 @@ async function getDashboard(req, res) {
       stats: {
         balance: user.wallet?.balance || 0,
         earned: user.wallet?.totalEarned || 0,
-        trustScore: user.trustScore || 50,
+        trustScore: user.trustScore ?? 50,
+        honorScore: user.honorScore ?? 100,
+        userLevel: user.userLevel || 'Gold',
         completedTasks: user.completedTasks || 0,
         activeTasks: myTasks.filter(t => t.status === 'active').length,
         pendingTasks: myTasks.filter(t => t.status === 'pending_review').length
@@ -84,6 +87,7 @@ async function applyReferral(req, res) {
     if (!referrer) return errorResponse(res, 'Invalid code', 404);
     await User.update(user.id, { referredBy: referrer.id });
     await User.update(referrer.id, { referrals: (referrer.referrals || 0) + 1 });
+    await scoreService.applyEvent(referrer.id, 'referral_success');
     return successResponse(res, null, 'Referral applied');
   } catch (err) {
     return errorResponse(res, err.message, 400);
