@@ -36,7 +36,13 @@ async function create(telegramUser) {
     role,
     status: 'active',
     trustScore: 50,
-    honorScore: 50,
+    honorScore: 100,
+    userLevel: 'Gold',
+    warningCount: 0,
+    violationCount: 0,
+    suspensionStatus: 'active',
+    scoreHistory: [],
+    lastScoreUpdate: now,
     aiScore: 50,
     completedTasks: 0,
     verifiedProofs: 0,
@@ -83,18 +89,23 @@ async function getAll(limit = 100) {
 }
 
 async function refreshTrustScore(id) {
+  // Scores are event-based now (services/scoreService.js). This legacy
+  // helper only backfills spec defaults / level for older accounts and
+  // must never overwrite Honor/Trust scores earned through events.
   const user = await findById(id);
   if (!user) return null;
-  const completed = user.completedTasks || 0;
-  const rejected = user.rejectedProofs || 0;
-  const verified = user.verifiedProofs || 0;
-  const fraud = user.fraudFlags || 0;
-  const total = completed + rejected || 1;
-  const successRate = completed / total;
-  let score = 40 + Math.min(30, completed * 2) + Math.min(15, verified) + Math.round(successRate * 20) - Math.min(40, rejected * 4) - Math.min(30, fraud * 15);
-  score = Math.max(0, Math.min(100, Math.round(score)));
-  const honorScore = Math.max(0, Math.min(100, score + Math.min(10, (user.referrals || 0))));
-  return update(id, { trustScore: score, honorScore, aiScore: user.aiScore != null ? user.aiScore : score });
+  const trustScore = user.trustScore == null ? 50 : Math.max(0, Math.min(100, user.trustScore));
+  const honorScore = user.honorScore == null ? 100 : Math.max(0, Math.min(100, user.honorScore));
+  const userLevel = trustScore >= 90 ? 'Diamond' : trustScore >= 75 ? 'Platinum'
+    : trustScore >= 50 ? 'Gold' : trustScore >= 25 ? 'Silver' : 'Bronze';
+  return update(id, {
+    trustScore, honorScore, userLevel,
+    warningCount: user.warningCount || 0,
+    violationCount: user.violationCount || 0,
+    suspensionStatus: user.suspensionStatus || 'active',
+    scoreHistory: Array.isArray(user.scoreHistory) ? user.scoreHistory : [],
+    aiScore: user.aiScore != null ? user.aiScore : trustScore
+  });
 }
 
 module.exports = { findByTelegramId, findById, create, update, updateWallet, getAll, refreshTrustScore };
