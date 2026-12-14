@@ -5,6 +5,7 @@ const taskController = require('../controllers/taskController');
 const withdrawController = require('../controllers/withdrawController');
 const uploadController = require('../controllers/uploadController');
 const bulkTaskController = require('../controllers/bulkTaskController');
+const scoreController = require('../controllers/scoreController');
 const { authenticate, requireAdmin } = require('../middleware/auth');
 
 router.use(authenticate, requireAdmin);
@@ -32,6 +33,20 @@ router.post('/proofs/:userTaskId/ai-review', taskController.aiReviewProof);
 router.get('/withdrawals', withdrawController.getAll);
 router.get('/withdrawals/pending', withdrawController.getPending);
 router.post('/withdrawals/:id/process', withdrawController.processWithdraw);
+
+// Honor & Trust Score admin
+router.get('/users/:id/scores', scoreController.adminGetScores);
+router.post('/users/:id/scores/event', scoreController.adminEvent);
+router.post('/users/:id/scores/adjust', scoreController.adminAdjust);
+router.post('/users/:id/scores/reset', scoreController.adminReset);
+router.post('/users/:id/scores/suspend', scoreController.adminSuspend);
+router.post('/users/:id/scores/restore', scoreController.adminRestore);
+router.get('/users/:id/scores/history', scoreController.adminHistory);
+router.get('/users/:id/scores/violations', scoreController.adminViolations);
+router.get('/users/:id/scores/audit', scoreController.adminAudit);
+router.get('/scores/review-queue', scoreController.adminReviewQueue);
+router.get('/scores/rules', scoreController.adminGetRules);
+router.put('/scores/rules', scoreController.adminUpdateRules);
 
 // Files admin
 router.get('/files', uploadController.getAllFiles);
