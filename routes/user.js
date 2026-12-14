@@ -1,12 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/userController');
+const scoreController = require('../controllers/scoreController');
 const { authenticate } = require('../middleware/auth');
 
 router.use(authenticate);
 
 router.get('/dashboard', userController.getDashboard);
 router.get('/profile', userController.getProfile);
+router.get('/scores', scoreController.getMyScores);
 router.put('/settings', userController.updateSettings);
 router.get('/referral', userController.getReferral);
 router.post('/referral', userController.applyReferral);
