@@ -89,11 +89,18 @@ async function refreshRole(req, res) {
   }
 }
 
+function effectiveRole(user) {
+  const superIds = (process.env.SUPER_ADMIN_TELEGRAM_IDS || '').split(',').map(x => x.trim()).filter(Boolean);
+  if (user.role === 'superadmin' || superIds.includes(String(user.telegramId))) return 'superadmin';
+  if (user.role === 'admin' || isAdminTelegramId(user.telegramId)) return 'admin';
+  return user.role || 'user';
+}
+
 function sanitizeUser(user) {
   if (!user) return null;
   return {
     id: user.id, telegramId: user.telegramId, firstName: user.firstName, lastName: user.lastName,
-    username: user.username, role: user.role, status: user.status,
+    username: user.username, role: effectiveRole(user), status: user.status,
     trustScore: user.trustScore, honorScore: user.honorScore, aiScore: user.aiScore,
     completedTasks: user.completedTasks, referrals: user.referrals, referralCode: user.referralCode,
     wallet: user.wallet, createdAt: user.createdAt
