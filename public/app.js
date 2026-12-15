@@ -88,6 +88,8 @@ async function loginWithTelegramData(authData) {
   afterLogin(res.data);
 }
 
+function isAdminRole() { return state.role === 'admin' || state.role === 'superadmin'; }
+
 async function loginWithInitData(initData) {
   const res = await api('/auth/telegram', {
     method: 'POST',
@@ -102,7 +104,7 @@ function afterLogin(data) {
   state.role = data.user.role || 'user';
   localStorage.setItem('slt_token', data.token);
 
-  if (state.role === 'admin') {
+  if (isAdminRole()) {
     state.viewMode = localStorage.getItem('slt_view') || 'admin';
   } else {
     state.viewMode = 'user';
@@ -120,7 +122,7 @@ async function tryAutoLogin() {
     const res = await api('/auth/me');
     state.user = res.data;
     state.role = res.data.role || 'user';
-    if (state.role === 'admin') {
+    if (isAdminRole()) {
       state.viewMode = localStorage.getItem('slt_view') || 'admin';
     } else {
       state.viewMode = 'user';
@@ -155,7 +157,7 @@ function showScreen(name) {
 }
 
 function updateUIForRole() {
-  const isAdmin = state.role === 'admin';
+  const isAdmin = isAdminRole();
   const viewAdmin = isAdmin && state.viewMode === 'admin';
 
   const navUser = document.getElementById('bottom-nav');
@@ -633,10 +635,13 @@ async function renderProfile() {
           <span class="toggle-slider"></span>
         </label>
       </div>
+      ${isAdminRole() ? '<button class="btn btn-primary btn-block" id="btn-admin-panel" style="margin-top:1rem">🛡️ Admin Panel</button>' : ''}
       <button class="btn btn-danger btn-block" id="btn-logout" style="margin-top:1rem">Log out</button>
     </div>
   `;
   document.getElementById('btn-logout').onclick = logout;
+  const adminBtn = document.getElementById('btn-admin-panel');
+  if (adminBtn) adminBtn.onclick = () => { state.viewMode = 'admin'; localStorage.setItem('slt_view','admin'); updateUIForRole(); navigate('admin-dashboard'); };
 }
 
 async function renderSettings() {
